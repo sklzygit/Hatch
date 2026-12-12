@@ -1,0 +1,23 @@
+{
+  "productName": "Hatch",
+  "identifier": "dev.hatchdesk.workspace",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "windows": [
+      {
+        "title": "Hatch",
+        "width": 1150,
+        "height": 780,
+        "minWidth": 780,
+        "minHeight": 600
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "shortDescription": "Scan developer tools and set up local projects",
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}

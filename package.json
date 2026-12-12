@@ -1,0 +1,26 @@
+{
+  "name": "hatchdesk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "npm run build && cargo run -p hatchdesk-desktop",
+    "dev": "vite",
+    "package": "npm run build && node package-windows.mjs",
+    "test": "node --test projects.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5",
+    "@fontsource-variable/geist-mono": "^5",
+    "@tauri-apps/api": "^2",
+    "lucide-react": "0.564.0",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "prettier": "^3.9.6",
+    "vite": "^6"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Hatch"><defs><pattern id="dot" width="23" height="23" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#5d544b"/></pattern></defs><rect width="1280" height="640" fill="#211f1d"/><rect width="1280" height="640" fill="url(#dot)"/><circle cx="1010" cy="300" r="342" fill="#ff703a"/><circle cx="1010" cy="300" r="318" stroke="#211f1d" stroke-width="2" fill="none"/><g transform="translate(739 61)scale(5.3)"><g stroke-linejoin="round" stroke-linecap="round">
+<path d="M16 56Q15 32 32 23Q16 25 20 16Q24 10 33 17Q23 3 35 5Q44 6 45 18Q62 13 72 31L85 28L77 41L85 47L76 48Q82 56 80 69L17 70Z" fill="#211f1d" stroke="#fff6e7" stroke-width="5"/>
+<path d="M15 52Q4 57 10 63L19 62Q14 72 29 68L47 66Q45 41 15 52Z" fill="#211f1d" stroke="#fff6e7" stroke-width="3"/>
+<ellipse cx="50" cy="36" rx="12" ry="14" fill="#fff6e7" transform="rotate(23 50 36)"/>
+<ellipse cx="55" cy="32" rx="6" ry="8" fill="#211f1d"/><circle cx="57" cy="29" r="2" fill="#fff6e7"/>
+<path d="M69 34L85 28L75 40L85 47Q68 48 66 40Q65 37 69 34Z" fill="#ff692f"/>
+<path d="M10 62L23 71L34 62L41 66L52 55L63 64L70 58L77 61L86 52C91 77 71 92 47 92C25 92 10 81 10 62Z" fill="#ff692f" stroke="#fff6e7" stroke-width="4"/>
+<path d="M71 16L73 7M80 19L87 12M86 23L92 22" stroke="#fff6e7" stroke-width="5"/>
+</g></g><g transform="translate(77 187)scale(2.18)" fill="#fff6e7"><path fill-rule="evenodd" d="M3 8H17V31H38V8H52V68H38V44H17V68H3Z
+M58 46C58 30 67 22 78 22Q87 22 91 29V23H104V68H91V62Q87 69 78 69C67 69 58 60 58 46ZM72 46C72 61 91 61 91 46C91 31 72 31 72 46Z
+M114 13L128 9V23H139V35H128V51Q128 58 139 56V68Q114 73 114 54V35H108V23H114Z
+M187 40L174 43C171 29 155 32 155 46C155 59 171 62 174 49L187 52C181 77 141 75 141 46C141 17 181 14 187 40Z
+M192 5H206V29C216 16 235 21 235 40V68H221V44C221 32 206 32 206 45V68H192Z"/></g><text x="85" y="146" fill="#ff7844" font-size="24" font-family="monospace" font-weight="bold" letter-spacing="4">DEVELOPER TOOLS / WINDOWS</text><text x="82" y="424" fill="#fff6e7" font-size="39" font-family="Arial,sans-serif" font-weight="bold" letter-spacing="-1">From clone to first run.</text><path stroke="#ff7844" stroke-width="9" d="M85 502h92"/></svg></svg>
