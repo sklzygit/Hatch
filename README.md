@@ -2,6 +2,8 @@
 
 # Hatch
 
+[![Windows checks](https://github.com/sklzygit/Hatch/actions/workflows/check.yml/badge.svg)](https://github.com/sklzygit/Hatch/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/sklzygit/Hatch?color=e65319)](https://github.com/sklzygit/Hatch/releases/latest) [![License](https://img.shields.io/badge/license-MIT-211f1d)](LICENSE)
+
 Clone a public GitHub repository, check your Windows development tools and review the steps to get a project running. Hatch combines a React desktop interface with a Rust scanner and standalone CLI.
 
 **[Download Hatch for Windows x64](https://github.com/sklzygit/Hatch/releases/latest)** | [Website and demo](https://sklzygit.github.io/Hatch/) | [Quick start](docs/guide.md)
@@ -95,4 +97,4 @@ Run `npm run dev` for the browser-only design preview. Local scans require the d
 
 Start with the [contributor guide](CONTRIBUTING.md). Please report suspected security issues [privately](SECURITY.md).
 
-Hatch is available under the [MIT license](LICENSE). Third-party packages retain their own licenses. Hatch is independent of GitHub and the Python Packaging Authority.
+Hatch is available under the [MIT license](LICENSE). [Third-party packages](docs/third-party.txt) retain their own licenses. Hatch is independent of GitHub and the Python Packaging Authority.

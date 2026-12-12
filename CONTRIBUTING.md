@@ -26,3 +26,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 The optional `cargo test -p hatchdesk-desktop public_clone -- --ignored` test downloads a public repository into a temporary directory and scans it. It never launches that project.
 
 Keep user confirmation separate from scanning. Test both successful and rejected inputs. For visual changes, try light and dark mode at 780 × 600 and include screenshots with sample data. Describe what you tested and any remaining uncertainty in your pull request.
+
+## Publishing a release
+
+Maintainers can run the Windows release workflow manually on main to test packaging without publishing. For a new release, update both Cargo manifests, Cargo.lock, the interface version and CHANGELOG.md. Review the sample screenshots and third-party notices, then push a matching v-prefixed version tag after checks pass.
+
+The tag workflow packages Windows x64 on a fresh runner, prepares the CLI and desktop installer with `release.ps1`, and verifies their SHA-256 checksums in the publishing job. The publishing job alone has write access. Keep the asset names stable because the landing page links to the latest release.
+
+GitHub Pages serves the docs directory on main. Preview it with a local static server and check the desktop and mobile layouts before changing download links.

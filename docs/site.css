@@ -321,3 +321,19 @@ footer {
     padding-bottom: 55px;
   }
 }
+
+@media (max-width: 365px) {
+  nav {
+    gap: 10px;
+  }
+  nav img {
+    width: 78px;
+  }
+  nav .git {
+    padding: 0;
+    border: none;
+  }
+  footer {
+    gap: 12px;
+  }
+}
