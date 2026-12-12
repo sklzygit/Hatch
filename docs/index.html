@@ -1,0 +1,187 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Hatch | From clone to first run</title>
+    <meta
+      name="description"
+      content="A Windows developer tool to clone GitHub repositories, check runtimes and review setup commands. Available as a desktop app and Rust CLI."
+    />
+    <meta
+      property="og:image"
+      content="https://sklzygit.github.io/Hatch/banner.png"
+    />
+    <meta property="og:title" content="Hatch | From clone to first run" />
+    <link rel="icon" href="symbol.svg" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <nav>
+      <a href="./" aria-label="Hatch home"
+        ><img src="hatch-on-light.svg" alt="Hatch" width="144"
+      /></a>
+      <a href="#demo">Demo</a><a href="#cli">CLI</a
+      ><a href="https://github.com/sklzygit/Hatch/blob/main/docs/guide.md"
+        >Docs</a
+      ><a class="git" href="https://github.com/sklzygit/Hatch">GitHub</a>
+    </nav>
+    <main>
+      <header>
+        <div class="intro">
+          <span class="kicker">OPEN SOURCE &nbsp; / &nbsp; WINDOWS x64</span>
+          <h1>From clone<br />to <em>first run.</em></h1>
+          <p>
+            Open a local project or clone a GitHub repo. Hatch checks your
+            development tools and shows you what to install before you run the
+            code.
+          </p>
+          <div class="actions">
+            <a
+              class="button"
+              href="https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe"
+              ><svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                width="18"
+                height="18"
+                fill="currentColor"
+              >
+                <path
+                  d="M0 0h9v9H0zm11 0h9v9h-9zM0 11h9v9H0zm11 0h9v9h-9z"
+                /></svg
+              >Download for Windows</a
+            ><a class="watch" href="#demo">Watch the demo</a>
+          </div>
+          <div class="fine">
+            Unsigned installer &nbsp; &middot; &nbsp;
+            <a href="https://github.com/sklzygit/Hatch/releases/latest"
+              >Release notes and checksums</a
+            >
+          </div>
+        </div>
+        <div class="art">
+          <img
+            src="mascot.png"
+            alt="Hatch's black chick emerging from a tangerine eggshell"
+          />
+        </div>
+      </header>
+      <div id="demo">
+        <section>
+          <div class="description">
+            <div>
+              <span class="kicker">DESKTOP WALKTHROUGH</span>
+              <h2>What needs fixing?</h2>
+            </div>
+            <p>
+              Watch Hatch find missing packages, preview an install in the
+              sample workspace and prepare a GitHub import. The demo leaves your
+              files alone.
+            </p>
+          </div>
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="dashboard.png"
+            aria-label="Hatch sample setup walkthrough"
+            src="hatch-demo.webm"
+          ></video>
+          <details>
+            <summary>Read the walkthrough</summary>
+            <p>
+              Orbit Studio has four passing checks and two setup steps. Open the
+              setup plan and select Preview install to review the npm command.
+              Run demo simulates adding the missing packages. The overview now
+              shows five passing checks and one missing environment setting.
+              Clone GitHub repo previews the folder for the next project. Cancel
+              closes the dialog without downloading anything.
+            </p>
+          </details>
+        </section>
+      </div>
+      <section id="cli">
+        <div>
+          <span class="kicker">HATCHDESK CLI</span>
+          <h2>Check a project<br />from PowerShell.</h2>
+          <p>
+            Download the standalone scanner into your current folder. Pass a
+            project path or use a dot to check that folder. Add
+            <code>--json</code> for scripts.
+          </p>
+          <a
+            class="button"
+            href="https://github.com/sklzygit/Hatch/releases/latest/download/hatchdesk.exe"
+            >Download the Windows CLI</a
+          >
+        </div>
+        <div class="shell">
+          <div>PowerShell &nbsp; / &nbsp; Sample output</div>
+          <pre><strong>PS&gt;</strong> .\hatchdesk.exe setup .
+
+HATCH  "."
+<span>OK</span>  Node.js           22.14.0
+<span>OK</span>  npm               10.9.2
+<strong>!!</strong>  Project packages  node_modules
+
+<strong>&gt;</strong> npm install</pre>
+        </div>
+      </section>
+      <section id="faq">
+        <h2>Before you start</h2>
+        <details>
+          <summary>Which projects can I scan?</summary>
+          <p>
+            Hatch reads Node.js, Python, Go and Rust manifests. It recognizes
+            React, Next.js, Vite and Tauri. In a monorepo, open the individual
+            project folder.
+          </p>
+        </details>
+        <details>
+          <summary>Does Hatch run code automatically?</summary>
+          <p>
+            Scans check installed tools and read files. You review installation
+            and launch steps separately. Only install dependencies or run
+            scripts from projects you trust. A passing check does not guarantee
+            safe code.
+          </p>
+        </details>
+        <details>
+          <summary>What stays on my PC?</summary>
+          <p>
+            The library stores project paths, names, framework tags, pin status
+            and scan summaries locally. Cloning and installing packages contact
+            external services. Review paths and script contents before sharing a
+            report.
+          </p>
+        </details>
+        <details>
+          <summary>Can I contribute?</summary>
+          <p>
+            Yes. Start with a
+            <a href="https://github.com/sklzygit/Hatch/issues"
+              >reproducible issue</a
+            >
+            or follow the
+            <a
+              href="https://github.com/sklzygit/Hatch/blob/main/CONTRIBUTING.md"
+              >contributor guide</a
+            >. Use
+            <a href="https://github.com/sklzygit/Hatch/security/advisories/new"
+              >private reporting</a
+            >
+            for security concerns.
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <img src="hatch-on-light.svg" alt="Hatch" width="108" /><a
+        href="https://github.com/sklzygit/Hatch/blob/main/LICENSE"
+        >MIT license</a
+      ><a href="https://github.com/sklzygit/Hatch/tree/main/brand">Brand kit</a
+      ><a href="geist-license.txt">Font license</a>
+    </footer>
+  </body>
+</html>
