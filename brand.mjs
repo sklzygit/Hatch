@@ -62,40 +62,20 @@ const render = (src, width) =>
   })
     .render()
     .asPng();
-function pair(name, source, width) {
-  exportFile("brand/" + name + ".svg", source);
-  // Banner text depends on installed system fonts.
-  if (!verify || name !== "banner")
-    exportFile("brand/" + name + ".png", render(source, width));
-}
 for (const size of [16, 32, 48, 128])
   exportFile("extension/icons/" + size + ".png", render(symbol, size));
 for (const dest of ["mark.svg", "docs/symbol.svg"]) exportFile(dest, symbol);
-for (const dest of ["docs/mascot.png", "brand/mascot.png"])
-  exportFile(dest, render(symbol, 1024));
-for (const [surface, ink] of [
-  ["light", "#211f1d"],
-  ["dark", "#fff6e7"],
-]) {
-  const word = '<g fill="' + ink + '">' + letters + "</g>";
-  const lockup = svg(
-    350,
-    96,
-    '<g transform="scale(.75)">' +
-      bird +
-      '</g><g transform="translate(108 9)">' +
-      word +
-      "</g>",
-  );
-  pair("hatch-on-" + surface, lockup, 1400);
-  if (surface === "light") {
-    exportFile("docs/hatch-on-light.svg", lockup);
-    exportFile(
-      "brand/wordmark-on-light.png",
-      render(read("brand/wordmark-on-light.svg"), 960),
-    );
-  } else pair("wordmark-on-dark", svg(240, 76, word), 960);
-}
+const word = '<g fill="#fff6e7">' + letters + "</g>";
+const lockup = svg(
+  350,
+  96,
+  '<g transform="scale(.75)">' +
+    bird +
+    '</g><g transform="translate(108 9)">' +
+    word +
+    "</g>",
+);
+exportFile("brand/hatch-on-dark.svg", lockup);
 const banner = svg(
   1280,
   640,
@@ -105,8 +85,8 @@ const banner = svg(
     letters +
     '</g><text x="85" y="146" fill="#ff7844" font-size="24" font-family="monospace" font-weight="bold" letter-spacing="4">DEVELOPER TOOLS / WINDOWS</text><text x="82" y="424" fill="#fff6e7" font-size="39" font-family="Arial,sans-serif" font-weight="bold" letter-spacing="-1">From clone to first run.</text><path stroke="#ff7844" stroke-width="9" d="M85 502h92"/>',
 );
-pair("banner", banner, 1280);
-exportFile("docs/banner.png", readFileSync("brand/banner.png"));
+// Banner text depends on installed system fonts.
+if (!verify) exportFile("docs/banner.png", render(banner, 1280));
 execFileSync(
   process.execPath,
   [
@@ -119,6 +99,5 @@ execFileSync(
   { stdio: "pipe" },
 );
 for (const file of ["icon.ico", "icon.png"]) {
-  for (const dir of ["brand", "desktop/icons"])
-    exportFile(dir + "/" + file, readFileSync("target/brand/" + file));
+  exportFile("desktop/icons/" + file, readFileSync("target/brand/" + file));
 }

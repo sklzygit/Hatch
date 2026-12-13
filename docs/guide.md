@@ -57,15 +57,15 @@ Practice setup without changing any project files.
 
 ## Open with Hatch
 
-### Enable links
+### Open a project link
 
-1. Open **Import from GitHub** and expand **Open with Hatch links**.
-2. Choose **Enable links** for this Windows account.
-3. Visit the [badge generator](https://openhatch.app/open.html), paste a public repository URL and select **Open in Hatch**.
+1. Start Hatch on Windows. New builds register links for your Windows account automatically. In v0.4.0, choose **Import from GitHub → Open with Hatch links → Enable links** first.
+2. Visit the [badge generator](https://openhatch.app/open.html) and paste a public GitHub repository address.
+3. Select **Open in Hatch** and confirm the browser prompt.
 
 > **Check the result** — Hatch should display the owner and repository. Check both before selecting **Check for downloads**.
 
-If the link doesn’t open, use **Copy URL** and paste it into Hatch. Before moving or deleting Hatch, choose **Disable links** in the original copy.
+If the link doesn’t open, use **Copy URL** and paste it into **Import from GitHub**. If you moved the portable app, open it once from the new folder.
 
 <details>
 <summary>Link format and README badges</summary>

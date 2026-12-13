@@ -15,7 +15,7 @@
 }
 body {
   margin: auto;
-  max-width: 1600px;
+  --rail: min(90%, 2360px);
   background: #151515;
   color: #faf9f6;
   font:
@@ -53,12 +53,13 @@ footer,
   justify-content: space-between;
 }
 header {
-  width: 95%;
-  height: clamp(50px, 5.8vw, 92px);
+  letter-spacing: -0.01em;
+  width: var(--rail);
+  height: clamp(72px, 5.6vw, 108px);
   margin: auto;
   border-bottom: 1px solid var(--line);
-  padding: 0 2%;
-  font-size: clamp(15px, 1.5vw, 23px);
+  padding: 0;
+  font-size: clamp(15px, 1.15vw, 22px);
   font-weight: 500;
 }
 header a,
@@ -69,7 +70,7 @@ footer a {
   text-decoration: none;
 }
 .brand {
-  font-size: clamp(26px, 2.9vw, 46px);
+  font-size: clamp(28px, 2vw, 40px);
   font-weight: 840;
   letter-spacing: -0.055em;
   gap: 0.3em;
@@ -204,7 +205,7 @@ footer {
   font-size: 14px;
 }
 .manual {
-  width: 94%;
+  width: min(94%, 1580px);
   margin: 3.4vw auto 80px;
   display: grid;
   grid-template-columns: 24% minmax(0, 1fr) 19%;
@@ -454,23 +455,12 @@ th {
 }
 
 .home {
-  max-width: none;
-  --rail: min(90%, 2360px);
   font-size: clamp(16px, 1vw, 22px);
 }
-.home header,
 .home footer,
 .home main {
   width: var(--rail);
   margin: auto;
-}
-.home header {
-  padding: 0;
-  height: clamp(72px, 5.6vw, 108px);
-  font-size: clamp(15px, 1.15vw, 22px);
-}
-.home .brand {
-  font-size: clamp(28px, 2vw, 40px);
 }
 .showcase {
   display: grid;
@@ -597,4 +587,74 @@ th {
   .home footer {
     gap: 14px;
   }
+}
+
+.handoff main {
+  width: min(90%, 660px);
+  margin: clamp(40px, 6vw, 96px) auto;
+}
+.handoff section {
+  padding: clamp(18px, 4vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #1c1c1c;
+  margin-bottom: 30px;
+}
+.handoff h1 {
+  font-size: clamp(32px, 5vw, 46px);
+  margin-bottom: 30px;
+}
+.handoff label {
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+.handoff input,
+.handoff textarea {
+  width: 100%;
+  padding: 14px;
+  font: inherit;
+  color: inherit;
+  background: #131313;
+  border: 1px solid #666;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.handoff textarea {
+  font: 14px/1.5 monospace;
+  resize: vertical;
+}
+.handoff button,
+.handoff .action {
+  display: inline-block;
+  font: inherit;
+  font-weight: 650;
+  border: 0;
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: #393939;
+  cursor: pointer;
+  margin: 4px 8px 8px 0;
+}
+.handoff .action {
+  color: #171717;
+  background: var(--orange);
+  text-decoration: none;
+}
+.handoff details {
+  margin-top: 15px;
+}
+.handoff #repo {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.handoff #warning {
+  color: #ff9e76;
+}
+.handoff p {
+  color: #ccc;
+}
+.handoff main img {
+  max-width: 100%;
 }

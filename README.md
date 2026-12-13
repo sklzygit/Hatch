@@ -1,4 +1,4 @@
-![Hatch. From clone to first run.](brand/banner.png)
+![Hatch. From clone to first run.](docs/banner.png)
 
 # Hatch
 
@@ -12,7 +12,7 @@ Hatch requires Windows x64 and WebView2. The installer can download WebView2 dur
 
 ![Hatch welcome screen with GitHub import and local folder choices](preview.png)
 
-[openhatch.app](https://openhatch.app/) | [Quick start](https://openhatch.app/docs.html) | [Watch the demo](https://openhatch.app/#demo) | [Build from source](#run-the-desktop-app) | [CLI](#use-the-cli) | [Brand kit](brand/README.md)
+[openhatch.app](https://openhatch.app/) | [Quick start](https://openhatch.app/docs.html) | [Watch the demo](https://openhatch.app/#demo) | [Build from source](#run-the-desktop-app) | [CLI](#use-the-cli)
 
 ## Start with GitHub
 
@@ -81,7 +81,7 @@ Hatch supports optional one-click starts for previously approved commands. To op
 
 The [local browser extension](https://openhatch.app/docs.html#load-the-extension) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
 
-Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Link handling is opt-in for the current Windows account. Links only prefill the repository address. Hatch waits for you to approve downloads.
+Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Open Hatch once on Windows. If your version has an **Enable links** button under **Import from GitHub**, select it before using a link. Links only prefill the repository address. Hatch waits for you to approve downloads.
 
 ## Use the CLI
 

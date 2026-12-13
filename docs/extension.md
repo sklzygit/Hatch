@@ -4,9 +4,8 @@ This extension is distributed unpacked. The desktop app and the extension are in
 
 ## Set up the desktop app
 
-1. Start Hatch for Windows.
-2. Choose **Import from GitHub** and expand **Open with Hatch links**.
-3. Choose **Enable links**. Windows will associate Hatch links with this copy for your account. Disable them before moving or deleting that copy.
+1. Open Hatch once on Windows to register project links.
+2. If you use v0.4.0, choose **Import from GitHub → Open with Hatch links → Enable links**.
 
 ## Load the extension
 

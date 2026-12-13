@@ -26,9 +26,8 @@ $hash = (Get-FileHash -LiteralPath "target/publish/$zip" -Algorithm SHA256).Hash
 Add-Content -Encoding ascii -Path target/publish/SHA256SUMS.txt -Value "$hash  $zip"
 
 Compress-Archive -Path 'extension/*' -DestinationPath 'target/publish/Hatch-Chromium.zip' -Force
-Compress-Archive -Path 'brand/*' -DestinationPath 'target/publish/Hatch-Brand-Kit.zip' -Force
 Copy-Item -LiteralPath 'target/Hatch-VSCode.vsix' -Destination 'target/publish/Hatch-VSCode.vsix'
-foreach ($asset in 'Hatch-Chromium.zip','Hatch-Brand-Kit.zip','Hatch-VSCode.vsix') {
+foreach ($asset in 'Hatch-Chromium.zip','Hatch-VSCode.vsix') {
     $hash = (Get-FileHash -LiteralPath "target/publish/$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
     Add-Content -Encoding ascii -Path target/publish/SHA256SUMS.txt -Value "$hash  $asset"
 }
