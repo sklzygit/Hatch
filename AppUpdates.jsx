@@ -16,6 +16,7 @@ export default function AppUpdates({
   suggestion,
   disabled,
   onLinked,
+  ref,
 }) {
   const dialog = useRef(null);
   const [link, setLink] = useState(() => sourceFor(path));
@@ -74,6 +75,7 @@ export default function AppUpdates({
         checked: Date.now(),
       });
       show(data);
+      return compareVersions(source.version, data.tag);
     } catch (e) {
       const reason =
         e instanceof Error && e.name === "Error"
@@ -87,8 +89,10 @@ export default function AppUpdates({
       wait(false);
     }
   }
+  React.useImperativeHandle(ref, () => ({ check: () => link && check(link) }));
   useEffect(() => {
     if (
+      !ref &&
       link?.auto &&
       (!link.attempted || Date.now() - link.attempted >= 86400000)
     )
@@ -199,6 +203,7 @@ export default function AppUpdates({
                   type="button"
                   onClick={() => {
                     persist(null);
+                    if (ref) onLinked();
                     show(null);
                     fail("");
                     dialog.current.close();

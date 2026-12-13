@@ -91,7 +91,7 @@ function activate(context) {
         Uri.parse("hatchdesk://open/" + match[1] + "/" + name),
       ))
     )
-      throw Error("Enable Open with Hatch links in the desktop app.");
+      throw Error("Open Hatch once on Windows, then try the link again.");
   });
 }
 exports.activate = activate;

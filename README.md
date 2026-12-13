@@ -23,6 +23,12 @@ Hatch requires Windows x64 and WebView2. The installer can download WebView2 dur
 
 Hatch can help you find a desktop app inside a larger repository or open a web project in your browser. A passing scan cannot guarantee a project will work. Only run code you trust. Project commands run with your Windows permissions.
 
+## First run
+
+After **Save and scan**, Hatch guides you through setup and asks before running commands. Choose **Finish later** to pause, then **Continue setup** in Library. Websites run locally and open in your browser. Desktop apps open their own window.
+
+**Hatch Doctor** checks missing tools, incomplete Node packages and broken shortcuts. **Updates** checks projects and linked apps together, with a separate review for each change.
+
 ## Everyday use
 
 | What you want to do | Where to go |
@@ -99,8 +105,8 @@ Exit code 0 means all detected checks passed, 1 means there are setup steps and 
 
 - The shared Rust library detects Node.js, React, Vite, Next.js, Python, Go, Rust and Tauri from files in the selected folder.
 - Hatch probes tool versions and looks for node_modules. It recognizes npm, pnpm, Yarn and Bun.
-- When .env.example exists, Hatch compares key names against .env. Reports omit values.
-- The CLI and Tauri app use the same report. React renders the checklist and suggested commands. The CLI is read-only. The desktop app can install dependencies with npm, pnpm, Yarn Classic or Bun after confirmation.
+- When .env.example exists, Hatch compares key names against .env. Reports omit values. The desktop form adds missing names to .env in plain text. Use it only for trusted projects.
+- The desktop app adds package and project details to the shared scan. React renders the checklist and suggested commands. The CLI is read-only. The desktop app can install dependencies with npm, pnpm, Yarn Classic or Bun after confirmation. Supported Python projects can install prebuilt packages from PyPI into .venv.
 
 ## Package for Windows x64
 

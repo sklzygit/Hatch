@@ -1,5 +1,5 @@
 pub mod removal;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -82,13 +82,29 @@ fn write(path: &Path, list: &[String]) -> std::io::Result<()> {
 }
 fn describe(list: Vec<String>) -> Vec<Value> {
     list.into_iter()
-        .map(|path| json!({"path":path,"ready":ready(&path)}))
+        .map(|path| crate::metadata::app(&path, ready(&path)))
         .collect()
 }
 
 #[tauri::command]
+pub async fn check_shortcuts(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    let path = file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(read(&path)?
+            .into_iter()
+            .map(|path| serde_json::json!({"path":path,"ready":ready(&path)}))
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub async fn saved_apps(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
-    Ok(describe(read(&file(&app)?)?))
+    let path = file(&app)?;
+    tauri::async_runtime::spawn_blocking(move || read(&path).map(describe))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -178,18 +194,20 @@ fn update(
 }
 
 #[tauri::command]
-pub fn edit_app(
+pub async fn edit_app(
     app: tauri::AppHandle,
-    state: State<Library>,
+    state: State<'_, Library>,
     old: Option<String>,
     new: Option<String>,
 ) -> Result<Vec<Value>, String> {
-    let options = state.0.lock().unwrap();
+    let options = state.0.lock().unwrap().clone();
     let path = file(&app)?;
     let mut list = read(&path)?;
     update(&mut list, &options, old, new)?;
     write(&path, &list).map_err(|e| e.to_string())?;
-    Ok(describe(list))
+    tauri::async_runtime::spawn_blocking(move || describe(list))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -1,4 +1,4 @@
-Hatch 0.4.0 | Third-party components
+Hatch 0.5.0 | Third-party components
 
 Dependency versions and license expressions from npm and Cargo. The following components retain their own licenses. Source packages are available at the links below. The accompanying notices are grouped by identical text.
 

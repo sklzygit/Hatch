@@ -159,14 +159,16 @@ fn launch_command(path: &Path, script: &str, preview: &str) -> Result<Command, S
             None => crate::install::locate(file),
         };
     let mut command = match script {
-        "main.py" | "app.py" => {
+        name if hatchdesk::python_app::FILES.contains(&name) => {
+            let args = hatchdesk::python_app::arguments(path, script)
+                .ok_or("Python entry point changed. Rescan.")?;
             let local = path.join(".venv/Scripts/python.exe");
             let interpreter = if local.is_file() {
                 ".venv/Scripts/python.exe"
             } else {
                 "python"
             };
-            if preview != format!("{interpreter} -u {script}") {
+            if preview != format!("{interpreter} {}", args.join(" ")) {
                 return Err("Python environment changed. Rescan.".into());
             }
             let mut cmd = Command::new(if local.is_file() {
@@ -174,7 +176,7 @@ fn launch_command(path: &Path, script: &str, preview: &str) -> Result<Command, S
             } else {
                 locate("python.exe")?
             });
-            cmd.args(["-u", script]);
+            cmd.args(args);
             cmd
         }
         "Rust" => {
@@ -530,6 +532,20 @@ pub fn open_local(port: u16, https: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::{fs, net::TcpListener, time::Duration};
+
+    #[test]
+    fn python_launch_matches_review_and_rejects_changed_framework() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".venv/Scripts")).unwrap();
+        fs::write(root.join(".venv/Scripts/python.exe"), "").unwrap();
+        fs::write(root.join("app.py"), "import streamlit as st").unwrap();
+        let preview = ".venv/Scripts/python.exe -u -m streamlit run app.py --server.address=127.0.0.1 --server.headless=true --browser.gatherUsageStats=false";
+        let cmd = launch_command(root, "app.py", preview).unwrap();
+        assert!(cmd.get_args().eq(preview.split_whitespace().skip(1)));
+        fs::write(root.join("app.py"), "print('hello')").unwrap();
+        assert!(launch_command(root, "app.py", preview).is_err());
+    }
     #[test]
     fn two_servers_are_isolated() {
         let dir = std::env::temp_dir().join(format!("hatch runs {}", std::process::id()));

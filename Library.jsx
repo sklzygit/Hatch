@@ -1,10 +1,10 @@
 import ProjectUpdates from "./ProjectUpdates.jsx";
-import { quickKey } from "./projects.js";
+import { quickKey, libraryRows } from "./projects.js";
 import LaunchGroups from "./LaunchGroups.jsx";
 import React, { useState } from "react";
 import {
   FolderOpen,
-  Pin,
+  Star,
   Search,
   X,
   ArrowUpRight,
@@ -15,6 +15,8 @@ export default function Library({
   quickStart,
   sessions,
   started,
+  viewSession,
+  review,
   projects,
   save,
   open,
@@ -22,28 +24,37 @@ export default function Library({
 }) {
   const [query, search] = useState("");
   const [removed, undo] = useState(null);
-  const rows = projects
-    .filter((p) =>
-      [p.name, p.path, ...p.tags]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
-    )
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
+  const [sort, sortBy] = useState(() => localStorage.librarySort || "pinned");
+  const rows = libraryRows(projects, sessions, query, sort);
   return (
     <div className="library">
       <h1>Your projects</h1>
 
-      <div className="find">
-        <Search />
-        <input
-          type="search"
-          aria-label="Search projects"
-          placeholder="Search by name, path or framework"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <small>{query && rows.length + " of " + projects.length}</small>
+      <div className="libraryControls">
+        <div className="find">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search projects"
+            placeholder="Search projects, tools or status"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <small>{query && rows.length + " of " + projects.length}</small>
+        </div>
+        <select
+          aria-label="Sort projects"
+          value={sort}
+          onChange={(e) => {
+            sortBy(e.target.value);
+            localStorage.librarySort = e.target.value;
+          }}
+        >
+          <option value="pinned">Favourites first</option>
+          <option value="recent">Most recent</option>
+          <option value="name">Name (A–Z)</option>
+          <option value="running">Running first</option>
+        </select>
       </div>
       {removed && (
         <article role="status">
@@ -81,19 +92,29 @@ export default function Library({
         </div>
       )}
       <div className="cards">
-        {rows.map((p) => {
-          const active = sessions.some(
-            (s) =>
-              s.path.toLowerCase() === p.path.toLowerCase() &&
-              s.status === "Running",
-          );
-          const quick = !p.issues && !!localStorage.getItem(quickKey(p.path));
+        {rows.map(({ p, session, status }) => {
+          const quick =
+            !p.firstRun &&
+            !p.incomplete &&
+            !p.issues &&
+            !!localStorage.getItem(quickKey(p.path));
           return (
             <div className="panel project" key={p.path}>
               <div className="tools">
-                <FolderOpen />
+                {p.icon?.startsWith?.("data:image/png;base64,") ? (
+                  <img className="appIcon" src={p.icon} alt="" />
+                ) : (
+                  <FolderOpen />
+                )}
                 <button
-                  aria-label={(p.pinned ? "Unpin " : "Pin ") + p.name}
+                  aria-label={
+                    (p.pinned
+                      ? "Remove from favourites: "
+                      : "Add to favourites: ") + p.name
+                  }
+                  title={
+                    p.pinned ? "Remove from favourites" : "Add to favourites"
+                  }
                   aria-pressed={!!p.pinned}
                   onClick={() =>
                     save(
@@ -103,7 +124,7 @@ export default function Library({
                     )
                   }
                 >
-                  <Pin fill={p.pinned ? "currentColor" : "none"} />
+                  <Star fill={p.pinned ? "currentColor" : "none"} />
                 </button>
                 <button
                   aria-label={"Remove " + p.name + " from library"}
@@ -116,9 +137,26 @@ export default function Library({
                   <X />
                 </button>
               </div>
-              <h2 className="clip">{p.name}</h2>
+              <h2 className="clip">
+                <button
+                  disabled={busy}
+                  className="projectName clip"
+                  title={"Open project details • " + p.path}
+                  onClick={() => open(p.path, true)}
+                >
+                  {p.name}
+                </button>
+              </h2>
+              {p.description && (
+                <p className="projectDescription" title={p.description}>
+                  {p.description}
+                </p>
+              )}
               <details className="projectInfo">
-                <summary>{p.kind || "Project details"}</summary>
+                <summary>
+                  {p.kind || "Project details"}
+                  {p.version && " · " + p.version}
+                </summary>
                 <small className="clip" title={p.path}>
                   {p.path}
                 </small>
@@ -130,23 +168,59 @@ export default function Library({
               </details>{" "}
               <div className="result">
                 <div>
-                  <strong className={p.issues === 0 ? "pass" : ""}>
-                    {active
-                      ? "Running"
-                      : !p.scanned
-                        ? "Awaiting scan"
-                        : p.issues
-                          ? p.issues +
-                            " setup " +
-                            (p.issues === 1 ? "step" : "steps")
-                          : "All checks passed"}
+                  <strong
+                    className={
+                      session
+                        ? "pass liveStatus"
+                        : !p.firstRun && !p.incomplete && p.issues === 0
+                          ? "pass"
+                          : ""
+                    }
+                  >
+                    {status}
                   </strong>
                 </div>
                 <button
                   disabled={busy}
-                  onClick={() => open(p.path, true, false, null, true)}
+                  title={
+                    session
+                      ? "View in Processes"
+                      : quick
+                        ? "Start with your saved approval"
+                        : !p.firstRun &&
+                            p.runnable &&
+                            !p.incomplete &&
+                            !p.issues
+                          ? "Review the command before starting"
+                          : undefined
+                  }
+                  onClick={() =>
+                    session
+                      ? viewSession(session)
+                      : quick
+                        ? quickStart(p.path)
+                        : !p.firstRun &&
+                            p.runnable &&
+                            !p.incomplete &&
+                            !p.issues
+                          ? review(p.path)
+                          : open(p.path, true, false, null, true)
+                  }
                 >
-                  {p.issues ? "Set up" : "Open"} <ArrowUpRight />
+                  {session
+                    ? "View process"
+                    : p.firstRun
+                      ? "Continue setup"
+                      : p.issues
+                        ? "Set up"
+                        : p.incomplete
+                          ? "Review"
+                          : quick
+                            ? "Run"
+                            : p.runnable
+                              ? "Review launch"
+                              : "Open"}{" "}
+                  <ArrowUpRight />
                 </button>
               </div>
               <ProjectUpdates
@@ -157,17 +231,6 @@ export default function Library({
                 disabled={busy}
                 open={open}
               />
-              {(quick || active) && (
-                <button
-                  disabled={busy}
-                  className="primary cardLaunch"
-                  onClick={() =>
-                    active ? started(p.path) : quickStart(p.path)
-                  }
-                >
-                  {active ? "View running app" : "Start now"}
-                </button>
-              )}
             </div>
           );
         })}

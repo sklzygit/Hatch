@@ -5,7 +5,8 @@ pub fn project_kind(file: &str) -> Option<&'static str> {
         "package.json" => "Node.js",
         "cargo.toml" => "Rust",
         "go.mod" => "Go",
-        "main.py" | "app.py" | "pyproject.toml" | "requirements.txt" => "Python",
+        "manage.py" | "streamlit_app.py" | "main.py" | "app.py" | "pyproject.toml"
+        | "requirements.txt" => "Python",
         "tauri.conf.json" => "Tauri",
         "pom.xml"
         | "build.gradle"

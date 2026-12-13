@@ -110,8 +110,8 @@
 </ol>
 <h3 id="work-with-a-repository--review-and-start">Review and start</h3>
 <ol>
-<li>Open <strong>Setup plan</strong>. Review each command and approve only projects you trust.</li>
-<li>Fill in missing settings in your own <code>.env</code> file. Never commit secrets. Select <strong>Rescan</strong>.</li>
+<li>Follow <strong>First run</strong> after importing. For an existing folder, open <strong>Setup plan</strong>. Choose <strong>Finish later</strong> to pause and <strong>Continue setup</strong> in Library to resume.</li>
+<li>Choose <strong>Add settings</strong> to fill in missing names from <code>.env.example</code>. Blank fields are skipped. Hatch saves values in plain text in <code>.env</code> and checks that Git ignores the file in repositories. Only enter secrets for trusted projects. Never put secrets in public browser settings.</li>
 <li>When checks pass, choose <strong>Review launch</strong>. Read the command before approving it. It runs with your permissions.</li>
 </ol>
 <blockquote>
@@ -130,8 +130,8 @@
 <p>Hatch recognizes Maven and Gradle projects, .NET solutions and projects, PHP Composer projects, Dockerfiles and Compose files. It checks for tool files and common wrappers without running them. Check versions, SDKs and services separately. In Node.js, Rust, Go and Python projects, these extra checks appear under <strong>Other tools this project may use</strong>.</p>
 <p>Select <strong>Setup plan</strong> for the next recommended step. Expand <strong>Setup order and commands</strong> for the remaining checks. Read each command before approving it. The runtime installer uses WinGet and can change PATH. Restart Hatch afterwards. Approve each download separately. Hatch rescans after a successful install. Stop install can leave partial files.</p>
 <p>Hatch supports npm, standalone pnpm and Yarn Classic installed through npm, and the Bun executable. For modern Yarn, install Corepack through npm and use a project with an exact packageManager version such as <a href="mailto:yarn@4.6.0">yarn@4.6.0</a>. Review the displayed version before approving the download. Hatch detects .pnp.cjs and .pnp.js. It can also use Corepack for pinned pnpm versions. Existing lockfiles use npm ci or frozen installs. Missing lockfiles can be created. Installation scripts are skipped, but project configuration can still affect the installer. Only approve trusted projects.</p>
-<p>Fill missing keys in your own .env file. Never commit secret values. Select <strong>Rescan</strong>. When all checks pass, use <strong>Review launch</strong> to choose an npm script, Python main.py or app.py, a Rust src/main.rs binary or a Go main package. Read the command before approving. It runs with your permissions. Only run trusted code.</p>
-<p>Python uses the project&#39;s .venv interpreter when present. Install Python dependencies yourself. Rust and Go use cargo run and go run . respectively. Builds can download code or change project files.</p>
+<p>After editing files manually, select <strong>Rescan</strong>. When all checks pass, use <strong>Review launch</strong> to choose an npm script, Python main.py or app.py, a Rust src/main.rs binary or a Go main package. Read the command before approving. It runs with your permissions. Only run trusted code.</p>
+<p>Python uses the project&#39;s .venv interpreter when present. Choose <strong>Create Python environment</strong>, then <strong>Review Python packages</strong> to install supported requirements.txt entries as prebuilt PyPI packages. Hatch checks for dependency conflicts. For custom indexes, local paths or source builds, follow the project instructions. Supported Django and Streamlit apps open in your browser. Rust and Go use cargo run and go run . respectively. Builds can download code or change project files.</p>
 </details>
 
 <details>
@@ -149,7 +149,7 @@
 <details>
 <summary>Folder shortcuts and Python environments</summary>
 
-<p>Drop a project folder on the window to scan it. <strong>Check for downloads</strong> sends the repository name to GitHub on request. For Python projects you can create a fresh .venv, then install dependencies manually.</p>
+<p>Drop a project folder on the window to scan it. <strong>Check for downloads</strong> sends the repository name to GitHub on request. For Python projects you can create a fresh .venv, then review supported dependencies.</p>
 </details>
 
 <div class="pager"><a href="#try-it-without-changing-a-project">← First project</a><a href="#get-a-windows-download">Next → Get a Windows download</a></div></section>
@@ -237,11 +237,12 @@
 </details>
 
 <div class="pager"><a href="#save-a-windows-app">← App library</a><a href="#update-a-project-from-github">Next → Update a project from GitHub</a></div></section>
-<section id="update-a-project-from-github" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Update a project from GitHub</small><h1>Update a project from GitHub</h1></div><ol>
+<section id="update-a-project-from-github" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Update a project from GitHub</small><h1>Update a project from GitHub</h1></div><p>Choose <strong>Updates → Check all</strong> to check GitHub projects and linked apps together. <strong>Stop checks</strong> stops after the current request. Reviewing changes leaves your project files alone. Local edits block applying an update.</p>
+<ol>
 <li>Stop apps that use the folder. Updating affects the entire repository.</li>
 <li>In <strong>Library</strong>, choose <strong>Check for updates</strong>. Confirm the owner, branch and folder.</li>
 <li>Select <strong>Check GitHub now</strong> and review incoming changes.</li>
-<li>Choose <strong>Update project</strong>, then <strong>Scan updated project</strong> to review setup changes.</li>
+<li>Choose <strong>Update project</strong>. Hatch scans the updated files and shows any setup changes.</li>
 </ol>
 <blockquote>
 <p><strong>If Hatch stops</strong> — Save your work or ask a maintainer for help. Never delete unfamiliar files to clear a warning.</p>
@@ -251,7 +252,7 @@
 
 <p><strong>Check GitHub now</strong> fetches the latest branch history. It refreshes Git&#39;s record of the remote branch and leaves project files alone. Review the incoming commit count, up to ten recent commit summaries and a summary of up to fifteen changed files. For a full review, inspect the changes in your Git client.</p>
 <p><strong>Update project</strong> moves the branch to the reviewed commit only when Git can fast-forward. Hatch checks again for local changes and stops if the review is stale. It won&#39;t discard your edits, combine diverged histories, or push commits. If you see a warning, save local work in Git or ask a maintainer for help. Do not delete unfamiliar files to clear a warning.</p>
-<p>Choose <strong>Scan updated project</strong> to review setup changes. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.</p>
+<p>If the automatic check fails, select <strong>Retry scan</strong>. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.</p>
 <p>This workflow supports standard public HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for private or SSH repositories, linked worktrees, custom Git configurations or conflicts.</p>
 </details>
 
@@ -274,7 +275,8 @@
 <p>For setup versions and tools, expand <strong>Technical details</strong> on the project overview. <strong>Settings</strong> also includes the sample project, feedback, Hatch updates and <strong>Open by folder path</strong>.</p>
 </details>
 <div class="pager"><a href="#uninstall-a-windows-app">← Uninstall a Windows app</a><a href="#troubleshooting">Next → Troubleshooting</a></div></section>
-<section id="troubleshooting" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Troubleshooting</small><h1>Troubleshooting</h1></div><h3 id="troubleshooting--find-the-problem">Find the problem</h3>
+<section id="troubleshooting" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Troubleshooting</small><h1>Troubleshooting</h1></div><p>Open <strong>Hatch Doctor</strong>, select a project and choose <strong>Check project</strong>. Review any suggested repair before approving. For a missing program, choose <strong>Locate program</strong>, select its new executable and confirm the path. After a failed launch, <strong>Processes</strong> shows troubleshooting suggestions and a route back to setup.</p>
+<h3 id="troubleshooting--find-the-problem">Find the problem</h3>
 <table>
 <thead>
 <tr>

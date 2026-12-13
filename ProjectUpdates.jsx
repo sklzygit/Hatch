@@ -1,6 +1,6 @@
 ﻿import React, { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { quickKey } from "./projects.js";
+import { quickKey, record } from "./projects.js";
 import { RefreshCw } from "lucide-react";
 
 const normalize = (path) =>
@@ -11,6 +11,8 @@ const within = (path, root) =>
 
 export default function ProjectUpdates({
   project,
+  ref,
+  invalidate,
   projects,
   sessions,
   save,
@@ -40,10 +42,13 @@ export default function ProjectUpdates({
         previous,
         approval,
       });
-      if (!previous) inspect(data);
-      else {
+      if (!previous) {
+        inspect(data);
+        return data;
+      } else {
         review(data);
         if (data.status === "updated") {
+          invalidate?.(previous.root, project.path);
           const next = projects.map((p) => {
             if (!within(p.path, previous.root)) return p;
             localStorage.removeItem(quickKey(p.path));
@@ -55,29 +60,84 @@ export default function ProjectUpdates({
             };
           });
           save(next);
+          wait("Checking the updated project…");
+          let scan;
+          try {
+            scan = await invoke("scan", { path: project.path });
+          } catch {
+            review({ ...data, scanFailed: true });
+            return;
+          }
+          const [fresh] = record(next, scan);
+          save(next.map((p) => (p.path === project.path ? fresh : p)));
+          review({
+            ...data,
+            checked: true,
+            needsSetup:
+              fresh.issues > 0 ||
+              fresh.incomplete ||
+              scan.checks.some((c) => !c.ok),
+          });
         }
       }
+      return data;
     } catch (e) {
       fail(String(e));
     } finally {
       wait("");
     }
   }
+  function reset() {
+    inspect(null);
+    review(null);
+    fail("");
+  }
+  React.useImperativeHandle(ref, () => ({
+    async check(cache, stopped) {
+      reset();
+      const local = await check();
+      if (!local || stopped()) return;
+      const key = JSON.stringify(local);
+      if (cache.has(key)) review(cache.get(key));
+      else {
+        const result = await check(local);
+        if (result) cache.set(key, result);
+      }
+      return cache.get(key)?.status;
+    },
+    invalidate(root) {
+      if (within(project.path, root)) reset();
+    },
+  }));
   const status = plan?.status;
+  const blocked = !!plan?.local?.length;
   return (
     <>
       <button
         className="projectCheck"
         disabled={disabled}
         onClick={() => {
-          inspect(null);
-          review(null);
           dialog.current.showModal();
+          if (ref && plan && !error) return;
+          reset();
           check();
         }}
       >
         <RefreshCw />
-        Check for updates
+        {(ref &&
+          (busy ||
+            (error
+              ? "Retry check"
+              : status === "available" && blocked
+                ? "Update paused"
+                : {
+                    available: "Review update",
+                    updated: "Updated",
+                    current: "Up to date",
+                    diverged: "Review changes",
+                    ahead: "Local commits",
+                  }[status]))) ||
+          "Check for updates"}
       </button>
       <dialog
         className="gitReview"
@@ -98,7 +158,7 @@ export default function ProjectUpdates({
             {status !== "updated" && (
               <p>Current commit {info.head.slice(0, 8)}</p>
             )}
-            {running && (
+            {running && status === "available" && (
               <p role="alert">
                 Stop running projects in this folder before updating.
               </p>
@@ -113,11 +173,7 @@ export default function ProjectUpdates({
               Check this branch on GitHub for changes. This refreshes Git
               history without changing your project files.
             </p>
-            <button
-              className="primary"
-              disabled={running}
-              onClick={() => check(info)}
-            >
+            <button className="primary" onClick={() => check(info)}>
               Check GitHub now
             </button>
           </>
@@ -135,6 +191,34 @@ export default function ProjectUpdates({
             Hatch left your files alone.
           </p>
         )}
+        {blocked && (
+          <div role="status">
+            <p>
+              {status === "available"
+                ? "Update paused. You have local changes. Save them in Git or move new files outside this folder, then check again."
+                : "You also have local changes. Hatch left them untouched."}
+            </p>
+            <details>
+              <summary>Local changes</summary>
+              <pre>
+                {plan.local.slice(0, 15).join("\n")}
+                {plan.local.length > 15 ? "\n…" : ""}
+              </pre>
+            </details>
+            {status === "available" && (
+              <button
+                disabled={!!busy}
+                onClick={() => {
+                  inspect(null);
+                  review(null);
+                  check();
+                }}
+              >
+                Check again
+              </button>
+            )}
+          </div>
+        )}
         {status === "available" && (
           <>
             <h3>
@@ -148,13 +232,15 @@ export default function ProjectUpdates({
               <summary>Changed files (up to 15)</summary>
               <pre>{plan.files || "No file changes"}</pre>
             </details>
-            <p>
-              This updates the whole repository to {plan.target.slice(0, 8)},
-              including other project folders inside it. One-click starts will
-              need approval again. Hatch won't install dependencies or run the
-              project.
-            </p>
-            {!error && (
+            {!blocked && (
+              <p>
+                This updates the whole repository to {plan.target.slice(0, 8)},
+                including other project folders inside it. One-click starts will
+                need approval again. Hatch won't install dependencies or run the
+                project.
+              </p>
+            )}
+            {!blocked && !error && (
               <button
                 className="primary"
                 disabled={!!busy || running}
@@ -165,10 +251,14 @@ export default function ProjectUpdates({
             )}
           </>
         )}
-        {status === "updated" && (
+        {status === "updated" && !busy && (
           <>
             <p role="status">
-              Project updated. Scan the new files to check for setup changes.
+              {plan.scanFailed
+                ? "Project updated, but Hatch couldn’t check the new files. Try scanning again."
+                : plan.needsSetup
+                  ? "Project updated. Review setup before launching."
+                  : "Project updated. Setup checks passed."}
             </p>
             <button
               className="primary"
@@ -177,9 +267,23 @@ export default function ProjectUpdates({
                 open(project.path, true);
               }}
             >
-              Scan updated project
+              {plan.checked
+                ? plan.needsSetup
+                  ? "Review setup"
+                  : "View project"
+                : "Retry scan"}
             </button>
           </>
+        )}
+        {ref && status && !busy && !blocked && (
+          <button
+            onClick={() => {
+              reset();
+              check();
+            }}
+          >
+            Check again
+          </button>
         )}
         <button disabled={!!busy} onClick={() => dialog.current.close()}>
           Close

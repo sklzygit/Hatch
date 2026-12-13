@@ -76,3 +76,20 @@ export async function checkRelease(slug, arch, request = fetch) {
     plan,
   };
 }
+
+export function updateSummary(results) {
+  const available = results.filter(
+    (s) => s === "available" || s === "Update available",
+  ).length;
+  const attention = results.filter(
+    (s) => !s || s === "diverged" || s === "Compare manually",
+  ).length;
+  return (
+    "Checks finished. " +
+    available +
+    " " +
+    (available === 1 ? "item has" : "items have") +
+    " updates." +
+    (attention ? " " + attention + " to review." : "")
+  );
+}

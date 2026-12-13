@@ -46,12 +46,7 @@ pub fn pending_repository(inbox: tauri::State<Inbox>) -> Option<String> {
     inbox.0.lock().unwrap().take()
 }
 
-fn registration(
-    root: &RegKey,
-    key: &str,
-    command: &str,
-    enable: Option<bool>,
-) -> Result<bool, String> {
+fn registration(root: &RegKey, key: &str, command: &str) -> Result<(), String> {
     let err = |e: std::io::Error| e.to_string();
     match root.open_subkey(key) {
         Ok(existing) => {
@@ -59,22 +54,38 @@ fn registration(
                 .open_subkey(COMMAND)
                 .and_then(|k| k.get_value::<String, _>(""))
                 .unwrap_or_default();
-            if current != command
-                || existing.get_value::<String, _>("").unwrap_or_default() != LABEL
-            {
-                return Err("Another installation owns these links. Disable them in that installation first.".into());
+            if existing.get_value::<String, _>("").unwrap_or_default() != LABEL {
+                return Err("Another application handles these links. Paste the GitHub address here instead.".into());
             }
-            if enable == Some(false) {
-                drop(existing);
-                root.delete_subkey_all(key).map_err(err)?;
-                return Ok(false);
+            if current != command {
+                // Repair a moved portable copy, but never displace a live handler.
+                let missing = current
+                    .strip_prefix('"')
+                    .and_then(|s| s.strip_suffix(r#"" --open-repo "%1""#))
+                    .map(std::path::Path::new)
+                    .is_some_and(|p| {
+                        p.is_absolute()
+                            && !p.to_string_lossy().starts_with(r"\\")
+                            && matches!(p.try_exists(), Ok(false))
+                    });
+                if !missing {
+                    return Err("Another copy of Hatch handles these links. Paste the GitHub address here to use this copy.".into());
+                }
+                existing
+                    .open_subkey_with_flags(COMMAND, KEY_SET_VALUE)
+                    .map_err(err)?
+                    .set_value("", &command)
+                    .map_err(err)?;
             }
-            Ok(true)
+            if existing.get_value::<String, _>("URL Protocol").is_err() {
+                root.open_subkey_with_flags(key, KEY_SET_VALUE)
+                    .map_err(err)?
+                    .set_value("URL Protocol", &"")
+                    .map_err(err)?;
+            }
+            Ok(())
         }
         Err(e) if e.kind() == ErrorKind::NotFound => {
-            if enable != Some(true) {
-                return Ok(false);
-            }
             let (handler, disposition) = root.create_subkey(key).map_err(err)?;
             if disposition != RegDisposition::REG_CREATED_NEW_KEY {
                 return Err("Link settings changed. Try again.".into());
@@ -89,14 +100,20 @@ fn registration(
                 let _ = root.delete_subkey_all(key);
                 return Err(e.to_string());
             }
-            Ok(true)
+            Ok(())
         }
         Err(e) => Err(e.to_string()),
     }
 }
 
+pub struct LinkStatus(pub Result<(), String>);
+
 #[tauri::command]
-pub fn link_setting(enable: Option<bool>) -> Result<bool, String> {
+pub fn link_status(status: tauri::State<LinkStatus>) -> Result<(), String> {
+    status.0.clone()
+}
+
+pub fn ensure_links() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let path = exe
         .to_str()
@@ -105,7 +122,7 @@ pub fn link_setting(enable: Option<bool>) -> Result<bool, String> {
         return Err("Move Hatch to a folder without percent signs.".into());
     }
     let command = format!(r#""{path}" --open-repo "%1""#);
-    registration(&RegKey::predef(HKEY_CURRENT_USER), KEY, &command, enable)
+    registration(&RegKey::predef(HKEY_CURRENT_USER), KEY, &command)
 }
 
 #[test]
@@ -146,11 +163,32 @@ fn only_canonical_links() {
 fn registration_roundtrip_in_test_key() {
     let root = RegKey::predef(HKEY_CURRENT_USER);
     let key = format!(r"Software\HatchRegistrationTest-{}", std::process::id());
-    let update = |value| registration(&root, &key, "test command", value);
-    assert!(!update(None).unwrap());
-    assert!(update(Some(true)).unwrap());
-    assert!(update(None).unwrap());
-    assert!(registration(&root, &key, "unrelated", Some(false)).is_err());
-    assert!(!update(Some(false)).unwrap());
-    assert!(!update(None).unwrap());
+    let install = |cmd| registration(&root, &key, cmd);
+    let original = format!(
+        r#""{}" --open-repo "%1""#,
+        std::env::current_exe().unwrap().display()
+    );
+    install(&original).unwrap();
+    install(&original).unwrap();
+    assert!(install("other").is_err());
+    let handler = root.open_subkey_with_flags(&key, KEY_ALL_ACCESS).unwrap();
+    let cmd = handler
+        .open_subkey_with_flags(COMMAND, KEY_ALL_ACCESS)
+        .unwrap();
+    assert_eq!(cmd.get_value::<String, _>("").unwrap(), original);
+    let tmp = tempfile::tempdir().unwrap();
+    let moved = format!(
+        r#""{}" --open-repo "%1""#,
+        tmp.path().join("moved.exe").display()
+    );
+    cmd.set_value("", &moved).unwrap();
+    handler.delete_value("URL Protocol").unwrap();
+    install(&original).unwrap();
+    assert_eq!(cmd.get_value::<String, _>("").unwrap(), original);
+    assert_eq!(handler.get_value::<String, _>("URL Protocol").unwrap(), "");
+    handler.set_value("", &"unrelated").unwrap();
+    assert!(install(&original).is_err());
+    drop(cmd);
+    drop(handler);
+    root.delete_subkey_all(key).unwrap();
 }

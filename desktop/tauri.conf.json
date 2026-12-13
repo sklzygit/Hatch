@@ -41,7 +41,8 @@
     "shortDescription": "Scan developer tools and set up local projects",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "links.nsh"
       }
     }
   }

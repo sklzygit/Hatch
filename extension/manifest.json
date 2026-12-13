@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Open with Hatch",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Preview public GitHub repositories in Hatch for Windows. Choose what to download in the desktop app.",
   "icons": {
     "16": "icons/16.png",

@@ -73,6 +73,18 @@ fn classify(dir: &Path, relative: &Path) -> (&'static str, &'static str, bool) {
                 "Project tools or a library. No common start command found.",
             )
         }
+    } else if let Some(framework) = hatchdesk::python_app::FILES.into_iter().find_map(|file| {
+        hatchdesk::python_app::arguments(dir, file)
+            .and_then(|args| hatchdesk::python_app::framework(&args))
+    }) {
+        (
+            "web",
+            if framework == "Django" {
+                "Django website. Open it in a browser after setup."
+            } else {
+                "Streamlit app. Open it in a browser after setup."
+            },
+        )
     } else if has("main.py") || has("app.py") || has("src/main.rs") || has("main.go") {
         ("app", "This folder contains a program entry point.")
     } else if has("tauri.conf.json") {
@@ -278,4 +290,43 @@ fn selection_across_layouts() {
     assert_eq!(app["launch"]["name"], "Desktop (start)");
     assert_eq!(app["scripts"].as_array().unwrap().len(), 1);
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn python_web_imports_match_reviewed_commands() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join("examples")).unwrap();
+    fs::write(root.join("examples/main.py"), "pass").unwrap();
+    fs::write(root.join("manage.py"), "# django").unwrap();
+    assert!(hatchdesk::scan(root).unwrap()["scripts"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+    fs::write(
+        root.join("manage.py"),
+        "from django.core.management import execute_from_command_line",
+    )
+    .unwrap();
+    let data = discover(root).unwrap();
+    assert_eq!(data["recommended"], 0);
+    assert_eq!(data["choices"][0]["role"], "web");
+    assert_eq!(
+        hatchdesk::scan(root).unwrap()["launch"]["body"],
+        "python -u manage.py runserver 127.0.0.1:8000 --noreload"
+    );
+    fs::remove_file(root.join("manage.py")).unwrap();
+    fs::write(root.join("main.py"), "# import streamlit_fake").unwrap();
+    fs::write(root.join("app.py"), "import streamlit as st").unwrap();
+    let report = hatchdesk::scan(root).unwrap();
+    assert_eq!(report["scripts"][1]["body"], "python -u main.py");
+    assert!(report["launch"]["body"]
+        .as_str()
+        .unwrap()
+        .starts_with("python -u -m streamlit run app.py --server.address=127.0.0.1"));
+    fs::write(root.join("app.py"), "import streamlit_fake").unwrap();
+    assert_eq!(
+        hatchdesk::scan(root).unwrap()["scripts"][1]["body"],
+        "python -u app.py"
+    );
 }

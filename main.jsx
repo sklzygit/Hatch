@@ -1,15 +1,28 @@
+import EnvironmentSettings from "./EnvironmentSettings.jsx";
+import FirstRunProgress from "./FirstRunProgress.jsx";
+import Updates from "./Updates.jsx";
+import Doctor from "./Doctor.jsx";
 import Apps from "./Apps.jsx";
 import { ProjectHelp } from "./Onboarding.jsx";
-import { Welcome, Updates } from "./Home.jsx";
+import { Welcome, Updates as HatchUpdates } from "./Home.jsx";
 import { quickKey, approvedTarget, projectKind } from "./projects.js";
 import ProjectTerminal from "./ProjectTerminal.jsx";
-import { hatchVersion } from "./diagnostics.js";
+import { hatchVersion, hint } from "./diagnostics.js";
 import Troubleshooting from "./Troubleshooting.jsx";
-import { folderHint, nextStep, setupQueue } from "./setup.js";
+import {
+  afterSetup,
+  canReviewRetry,
+  folderHint,
+  nextStep,
+  setupQueue,
+  firstRunGuide,
+} from "./setup.js";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  Stethoscope,
+  Star,
   Activity,
   Settings,
   PanelBottomClose,
@@ -34,7 +47,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./style.css";
 import Library from "./Library";
-import { record, loadProjects, loadGroups } from "./projects";
+import { runningSession, record, loadProjects, loadGroups } from "./projects";
 import logo from "./brand/hatch-on-dark.svg";
 import mascot from "./brand/symbol.svg";
 import { Running, Launch, useRuns } from "./Workspace.jsx";
@@ -70,13 +83,23 @@ const demo = {
 };
 const installCommand =
   "npm install --ignore-scripts --no-audit --no-fund --progress=false";
-function Install({ report, update, guide }) {
+function Install({
+  report,
+  update,
+  guide,
+  launchButton,
+  guided = false,
+  reviewedPython,
+}) {
   const dialog = React.useRef(null),
     log = React.useRef(null);
   const [lines, write] = useState([]),
     [state, status] = useState("review");
   const simulated = report.path === demo.path;
   const running = state === "running";
+  const checking = state === "checking";
+  const [scanError, setScanError] = useState("");
+  const [retry, setRetry] = useState(false);
   const [choice, choose] = useState(null);
   const packages = report.packageInstall || (simulated ? installCommand : "");
   const corepack = packages.startsWith("corepack ");
@@ -85,11 +108,21 @@ function Install({ report, update, guide }) {
     : packages.split(" ")[0];
   const command = choice?.command || packages;
   const venv = choice?.runtime === "venv";
+  const pip = choice?.runtime === "pip";
+  const pythonStep = report.pythonPackages?.command
+    ? {
+        runtime: "pip",
+        command: report.pythonPackages.command,
+        packages: report.pythonPackages.packages,
+      }
+    : null;
   const append = (line) => write((old) => [...old.slice(-199), line]);
   React.useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [lines]);
   async function start() {
+    setScanError("");
+    setRetry(false);
     status("running");
     write(["$ " + command]);
     if (simulated) {
@@ -111,19 +144,14 @@ function Install({ report, update, guide }) {
       await invoke("install", {
         path: report.path,
         runtime: choice?.runtime ?? null,
-        preview: choice ? null : packages,
+        preview: pip ? command : choice ? null : packages,
         output,
       });
-      if (choice && !venv) {
-        append(
-          "WinGet finished. Restart Hatch to refresh PATH, then scan again.",
-        );
-        const fresh = await invoke("scan", { path: report.path });
-        update(fresh);
-        status("complete");
-        return;
-      }
-      append("Setup finished. Checking the project again...");
+      append(
+        choice && !venv && !pip
+          ? "WinGet finished. Restart Hatch to refresh PATH, then scan again."
+          : "Setup finished. Checking the project again...",
+      );
     } catch (e) {
       append(String(e));
       append("Check for partial changes before retrying.");
@@ -132,33 +160,105 @@ function Install({ report, update, guide }) {
     }
     try {
       const fresh = await invoke("scan", { path: report.path });
+      if (pip && fresh.pythonPackages?.command === command)
+        reviewedPython?.(command);
       update(fresh);
-      append(
-        venv
-          ? fresh.pythonEnv
-            ? "Environment created in .venv."
-            : "Verify the environment manually."
-          : fresh.checks.find((c) => c.name === "Project packages")?.ok
-            ? "Project packages detected."
-            : "Package files were not detected. Review the installation output.",
-      );
+      if (!choice || venv)
+        append(
+          venv
+            ? fresh.pythonEnv
+              ? "Environment created in .venv."
+              : "Verify the environment manually."
+            : fresh.checks.find((c) => c.name === "Project packages")?.ok
+              ? "Project packages detected."
+              : "Package files were not detected. Review the installation output.",
+        );
       status("complete");
     } catch (e) {
-      append("Rescan failed: " + String(e));
-      status("failed");
+      setScanError(String(e));
+      status("scanFailed");
     }
   }
   const ready = ["Node.js", manager].every((name) =>
     report.checks.some((c) => c.name === name && c.ok),
   );
   const available = !!packages;
+  const next =
+    state === "complete" && !simulated
+      ? pip && report.pythonPackages?.command !== command
+        ? {
+            message:
+              "The requirements or environment changed during setup. Review them again before starting.",
+          }
+        : afterSetup(report, guide, choice?.runtime || "packages")
+      : null;
+  const retryable =
+    state === "failed" && !choice && hint(lines)?.recovery === "retry";
+  async function recover() {
+    const installed = state === "scanFailed";
+    status("checking");
+    setScanError("");
+    try {
+      const fresh = await invoke("scan", { path: report.path });
+      if (installed && pip && fresh.pythonPackages?.command === command)
+        reviewedPython?.(command);
+      update(fresh);
+      if (installed) {
+        status("complete");
+        return;
+      }
+      if (retryable && canReviewRetry(fresh, command)) {
+        setRetry(true);
+        status("review");
+        dialog.current.scrollTop = 0;
+        return;
+      }
+      if (
+        !choice &&
+        fresh.checks.some((c) => c.name === "Project packages" && c.ok)
+      ) {
+        status("partial");
+        return;
+      }
+      dialog.current.close();
+    } catch (e) {
+      setScanError(String(e));
+      status(installed ? "scanFailed" : "failed");
+    }
+  }
+  function proceed() {
+    if (next.action === "launch") {
+      dialog.current.close();
+      launchButton.current?.click();
+      return;
+    }
+    const step =
+      next.action === "pip"
+        ? pythonStep
+        : next.action === "runtime"
+          ? report.steps.find((s) => s.runtime === guide.runtime)
+          : null;
+    if (!step && next.action === "runtime") return;
+    choose(step);
+    write([]);
+    status("review");
+    dialog.current.scrollTop = 0;
+    dialog.current.focus();
+  }
   return (
     <>
+      <EnvironmentSettings
+        visible={!guided || guide.action === "settings"}
+        report={report}
+        update={update}
+      />
       {report.steps
         .filter((s) => s.runtime && s.runtime === guide.runtime)
         .map((step) => (
           <button
-            className="primary launch runtime"
+            className={
+              guide.picker ? "launch runtime" : "primary launch runtime"
+            }
             key={step.runtime}
             onClick={() => {
               choose(step);
@@ -170,7 +270,9 @@ function Install({ report, update, guide }) {
             installation <ArrowRight />
           </button>
         ))}
-      {report.pythonEnv === false &&
+      {(!guided || guide.action === "venv") &&
+        report.pythonEnv === false &&
+        !report.pythonPackages?.blocked &&
         report.checks.some((c) => c.name === "Python" && c.ok) && (
           <button
             className="primary launch runtime"
@@ -183,7 +285,23 @@ function Install({ report, update, guide }) {
             Create Python environment
           </button>
         )}
-      {report.pythonEnv === true && <p>Python environment detected in .venv</p>}
+      {(!guided || guide.action === "pip") && pythonStep ? (
+        <button
+          className="primary launch"
+          onClick={() => {
+            choose(pythonStep);
+            status("review");
+            dialog.current.showModal();
+          }}
+        >
+          Review Python packages <ArrowRight />
+        </button>
+      ) : report.pythonPackages?.manual ? (
+        <p>{report.pythonPackages.manual}</p>
+      ) : (
+        !guided &&
+        report.pythonEnv === true && <p>Python environment detected in .venv</p>
+      )}
       {available && guide.action === "packages" && (
         <button
           className="primary launch"
@@ -194,34 +312,52 @@ function Install({ report, update, guide }) {
             dialog.current.showModal();
           }}
         >
-          {simulated
-            ? "Preview install"
-            : ready
-              ? report.launch?.desktop
-                ? "Review download"
-                : "Review " + manager + " install"
-              : "Check Node.js and " + manager + " first"}
+          {report.missingPackages?.length
+            ? "Review package repair"
+            : simulated
+              ? "Preview install"
+              : ready
+                ? report.launch?.desktop
+                  ? "Review download"
+                  : "Review " + manager + " install"
+                : "Check Node.js and " + manager + " first"}
           <ArrowRight />
         </button>
       )}
       <dialog
         ref={dialog}
         aria-labelledby="install-heading"
+        onClose={() => {
+          status("idle");
+          setRetry(false);
+          setScanError("");
+        }}
         onCancel={(e) => {
-          if (running) e.preventDefault();
+          if (running || checking) e.preventDefault();
         }}
       >
         <small>{simulated ? "SIMULATION" : "PROJECT SETUP"}</small>
         <h2 id="install-heading">
           {
             {
-              review: "Review installation",
-              running: venv
-                ? "Creating .venv..."
-                : choice
-                  ? "Running WinGet..."
-                  : "Installing packages...",
-              complete: "Installation finished",
+              review: pip
+                ? "Review Python packages"
+                : retry
+                  ? "Review package retry"
+                  : "Review installation",
+              checking: "Checking the project…",
+              scanFailed: "Installation finished, but the project check failed",
+              running: pip
+                ? "Installing and checking Python packages…"
+                : venv
+                  ? "Creating .venv..."
+                  : choice
+                    ? "Running WinGet..."
+                    : "Installing packages...",
+              complete: pip
+                ? "Python packages installed and checked"
+                : "Installation finished",
+              partial: "Packages may be incomplete",
               failed: "Installation stopped",
             }[state]
           }
@@ -232,6 +368,19 @@ function Install({ report, update, guide }) {
         </div>
         {state === "review" ? (
           <>
+            {!choice && !!report.missingPackages?.length && (
+              <p>
+                npm will check the existing installation and restore missing
+                packages. It may also change other dependencies and the
+                lockfile.
+              </p>
+            )}
+            {retry && (
+              <p>
+                Check for partial changes before continuing. Hatch still needs
+                these packages.
+              </p>
+            )}
             {!choice && corepack && (
               <p>
                 Approving this step lets Corepack download and run{" "}
@@ -239,19 +388,32 @@ function Install({ report, update, guide }) {
                 and project configuration first.
               </p>
             )}
-            <pre>$ {command}</pre>
+            {pip ? (
+              <>
+                <p>From requirements.txt</p>
+                <pre>{choice.packages.join("\n")}</pre>
+                <details>
+                  <summary>Commands</summary>
+                  <pre>{command}</pre>
+                </details>
+              </>
+            ) : (
+              <pre>$ {command}</pre>
+            )}
             <p>
-              {venv
-                ? "Create a new .venv folder using Python on PATH. Existing folders are never overwritten. No project dependencies will be installed."
-                : choice
-                  ? "WinGet will download " +
-                    choice.packageId +
-                    " and run its installer on this PC. It can change PATH and may request administrator permission. Stopping WinGet may leave the installer running. Review any Windows prompts and restart Hatch afterwards."
-                  : simulated
-                    ? "This walkthrough uses sample data. Nothing will be installed."
-                    : "Only approve a project and configuration you trust. " +
-                      manager +
-                      " can download code, update project files and create a lockfile. Installation scripts are skipped. Packages may need additional setup."}
+              {pip
+                ? "Hatch will run this project’s .venv Python to install prebuilt packages from PyPI, then check for dependency conflicts. Packages may change existing versions and can run code. Only continue if you trust the environment and packages."
+                : venv
+                  ? "Create a new .venv folder using Python on PATH. Existing folders are never overwritten. No project dependencies will be installed."
+                  : choice
+                    ? "WinGet will download " +
+                      choice.packageId +
+                      " and run its installer on this PC. It can change PATH and may request administrator permission. Stopping WinGet may leave the installer running. Review any Windows prompts and restart Hatch afterwards."
+                    : simulated
+                      ? "This walkthrough uses sample data. Nothing will be installed."
+                      : "Only approve a project and configuration you trust. " +
+                        manager +
+                        " can download code, update project files and create a lockfile. Installation scripts are skipped. Packages may need additional setup."}
             </p>
           </>
         ) : (
@@ -265,37 +427,79 @@ function Install({ report, update, guide }) {
                 </p>
               </>
             )}
-            <pre ref={log} role="log">
-              {lines.join("\n")}
-            </pre>
-          </>
-        )}
-        {state === "failed" && (
-          <>
-            <Troubleshooting stage="Setup" lines={lines} />
-            <button
-              onClick={async () => {
-                try {
-                  const fresh = await invoke("scan", { path: report.path });
-                  update(fresh);
-                  dialog.current.close();
-                } catch (e) {
-                  append(String(e));
-                }
-              }}
-            >
-              Check what still needs setup
-            </button>
+            {checking ? (
+              <p role="status">Scanning the project folder…</p>
+            ) : state === "failed" ||
+              state === "scanFailed" ||
+              state === "partial" ? (
+              <>
+                {state === "partial" ? (
+                  <p role="status">
+                    Hatch found package files, but installation stopped early.
+                    Check the output and the project’s setup instructions before
+                    launching. Nothing was restarted.
+                  </p>
+                ) : state === "failed" ? (
+                  <Troubleshooting stage="Setup" lines={lines} />
+                ) : (
+                  <p>
+                    Check the project folder again before installing anything
+                    else.
+                  </p>
+                )}
+                {scanError && (
+                  <p role="alert">Could not scan this folder. {scanError}</p>
+                )}
+                <details>
+                  <summary>Installation output</summary>
+                  <pre>{lines.join("\n")}</pre>
+                </details>
+              </>
+            ) : next ? (
+              <>
+                <p role="status">
+                  <strong>{next.message}</strong>
+                </p>
+                {next.detail && <p>{next.detail}</p>}
+                <details>
+                  <summary>Installation output</summary>
+                  <pre>{lines.join("\n")}</pre>
+                </details>
+              </>
+            ) : (
+              <pre ref={log} role="log">
+                {lines.join("\n")}
+              </pre>
+            )}
           </>
         )}
         <div className="choices">
-          {!running && (
+          {!running && !checking && (
             <button onClick={() => dialog.current.close()}>
               {state === "review"
                 ? "Cancel"
                 : state === "complete" && !simulated
-                  ? "Back to setup"
+                  ? launchButton
+                    ? guided && guide.action === "settings"
+                      ? "Continue to settings"
+                      : "Back to setup"
+                    : "Back to Doctor"
                   : "Close"}
+            </button>
+          )}
+          {(state === "failed" || state === "scanFailed") && (
+            <button className="primary" onClick={recover}>
+              {state === "scanFailed"
+                ? "Retry project check"
+                : retryable
+                  ? "Rescan and review retry"
+                  : "Check what still needs setup"}
+            </button>
+          )}
+          {next?.action && (launchButton || next.action !== "launch") && (
+            <button className="primary" onClick={proceed}>
+              {next.label}
+              <ArrowRight />
             </button>
           )}
           {running && !simulated && (
@@ -313,13 +517,15 @@ function Install({ report, update, guide }) {
           )}
           {state === "review" && (
             <button className="primary" onClick={start}>
-              {venv
-                ? "Create .venv"
-                : choice
-                  ? "Install with WinGet"
-                  : simulated
-                    ? "Run demo"
-                    : "Install packages"}
+              {pip
+                ? "Install Python packages"
+                : venv
+                  ? "Create .venv"
+                  : choice
+                    ? "Install with WinGet"
+                    : simulated
+                      ? "Run demo"
+                      : "Install packages"}
             </button>
           )}
         </div>
@@ -328,6 +534,7 @@ function Install({ report, update, guide }) {
   );
 }
 function App() {
+  const locateApp = React.useRef(null);
   const cloneDialog = React.useRef(null);
   const folderRequest = React.useRef(null);
   const [external, setExternal] = useState("");
@@ -348,7 +555,14 @@ function App() {
 
   const [running, see] = useState(false);
   const runs = useRuns(running);
+  function finishFirstRun(path) {
+    if (projects.some((p) => p.path === path && p.firstRun))
+      save(
+        projects.map((p) => (p.path === path ? { ...p, firstRun: false } : p)),
+      );
+  }
   const started = (path) => {
+    finishFirstRun(path);
     runs.select(path.toLowerCase());
     see(true);
     show(false);
@@ -395,16 +609,36 @@ function App() {
   }
 
   const picker = React.useRef(null);
+  const [showSupporting, expandSupporting] = useState(false);
   const [found, setFound] = useState(null);
   const recovery = React.useRef(null);
   const [issue, setIssue] = useState(null);
-  async function quickStart(path) {
+  const [launchReview, review] = useState(null);
+  function viewSession(session) {
+    runs.select(session.id);
+    see(true);
+    show(false);
+    alert("");
+  }
+  const favourites = projects.filter((p) => p.pinned);
+  async function quickStart(path, reviewOnly = false) {
     if (busy) return;
     wait(true);
     alert("");
     try {
       const data = await invoke("scan", { path });
       update(data);
+      if (data.missingPackages?.length) {
+        localStorage.removeItem(quickKey(path));
+        navigate(false);
+        return;
+      }
+      if (reviewOnly) {
+        if (data.steps.length || !data.scripts?.length)
+          navigate(data.steps.length > 0);
+        else review(data);
+        return;
+      }
       const target = await approvedTarget(data);
       if (!target) {
         localStorage.removeItem(quickKey(path));
@@ -432,6 +666,7 @@ function App() {
     cloned = false,
     slug = null,
     fromLibrary = false,
+    launchIssue = null,
   ) {
     if (busy) return;
     wait(true);
@@ -446,6 +681,7 @@ function App() {
       if (!path) return;
       if (!exact) {
         const result = await invoke("find_projects", { path });
+        expandSupporting(false);
         setFound({ ...result, path, cloned, slug });
         if (!result.choices.length) {
           setIssue({ path, slug, cloned, partial: result.partial });
@@ -465,10 +701,13 @@ function App() {
         }
       }
       const data = await invoke("scan", { path });
-      update(data);
+      if (cloned) data.firstRun = slug || true;
+      update(launchIssue ? { ...data, launchIssue } : data);
       navigate(
-        (fromLibrary || cloned || data.launch?.desktop) &&
-          data.steps.length > 0,
+        cloned ||
+          !!projects.find((p) => p.path === data.path)?.firstRun ||
+          !!launchIssue ||
+          ((fromLibrary || data.launch?.desktop) && data.steps.length > 0),
       );
       input("");
     } catch (e) {
@@ -480,10 +719,23 @@ function App() {
       wait(false);
     }
   }
+  const recoverProject = (path) => open(path, true, false, null, true);
   const [dark, setDark] = useState(localStorage.theme === "dark");
   const n = r.steps.length;
   const sample = r.path === demo.path;
-  const guide = nextStep(r, sample);
+  const launchButton = React.useRef(null);
+  const toolPicker = React.useRef(null);
+  const source = projects.find((p) => p.path === r.path)?.firstRun;
+  const guided = !!source && plan && !sample;
+  const [pythonReview, markPython] = useState(null);
+  const reviewedPython = (command) => markPython({ path: r.path, command });
+  const guide = guided
+    ? firstRunGuide(
+        r,
+        pythonReview?.path === r.path &&
+          pythonReview.command === r.pythonPackages?.command,
+      )
+    : nextStep(r, sample);
   const [updateAvailable, notifyUpdate] = useState(false);
   const welcome = library === true && !projects.length;
   const settings = React.useRef(null);
@@ -574,7 +826,7 @@ function App() {
               onClick={() => navigate(true)}
             >
               <ListChecks />
-              Setup plan {!!n && <b>{n}</b>}
+              {source ? "First run" : "Setup plan"} {!!n && <b>{n}</b>}
             </button>
           </>
         )}
@@ -592,14 +844,72 @@ function App() {
             <b>{runs.items.filter((x) => x.status === "Running").length}</b>
           )}
         </button>
-        {!!projects.length && !library && <label>Recent projects</label>}
+        <button
+          className={library === "updates" ? "active" : ""}
+          disabled={busy}
+          onClick={() => {
+            show("updates");
+            see(false);
+            alert("");
+          }}
+        >
+          <RefreshCw />
+          Updates
+        </button>
+        <button
+          className={library === "doctor" ? "active" : ""}
+          disabled={busy}
+          onClick={() => {
+            show("doctor");
+            see(false);
+            alert("");
+          }}
+        >
+          <Stethoscope />
+          Hatch Doctor
+        </button>
+        {!!favourites.length && (
+          <div className="favourites">
+            <label>Favourites</label>
+            {favourites.map((p) => {
+              const session = runningSession(p, runs.items);
+              return (
+                <button
+                  key={p.path}
+                  disabled={busy}
+                  title={p.path}
+                  onClick={() =>
+                    session
+                      ? viewSession(session)
+                      : open(p.path, true, false, null, true)
+                  }
+                >
+                  <Star fill="currentColor" />
+                  <span className="clip">{p.name}</span>
+                  {session && <span className="liveDot" aria-label="Running" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!library && projects.some((p) => !p.pinned) && (
+          <label>Recent projects</label>
+        )}
         {!library &&
-          projects.slice(0, 3).map(({ path: x }) => (
-            <button key={x} title={x} onClick={() => open(x, true)}>
-              <FolderOpen />
-              <span className="clip">{x.split(/[\\/]/).pop()}</span>
-            </button>
-          ))}
+          projects
+            .filter((p) => !p.pinned)
+            .slice(0, 3)
+            .map(({ path: x }) => (
+              <button
+                className="recent"
+                key={x}
+                title={x}
+                onClick={() => open(x, true)}
+              >
+                <FolderOpen />
+                <span className="clip">{x.split(/[\\/]/).pop()}</span>
+              </button>
+            ))}
         <button
           className="feedback"
           onClick={() => settings.current.showModal()}
@@ -609,6 +919,14 @@ function App() {
         </button>
       </aside>
       <main className={dark ? "dark" : ""}>
+        {launchReview && (
+          <Launch
+            report={launchReview}
+            started={started}
+            onRescan={recoverProject}
+            autoClose={() => review(null)}
+          />
+        )}
         <dialog ref={folderRequest} aria-label="Open project folder">
           <h2>Open this folder in Hatch?</h2>
           <p className="location">{external}</p>
@@ -693,28 +1011,46 @@ function App() {
             interface. You can open another part later.
           </p>
           <div className="choices">
-            {found?.choices.map((choice) => (
-              <button
-                key={choice.path}
-                onClick={() => {
-                  picker.current.close();
-                  open(choice.path, true, found.cloned, found.slug);
-                }}
-              >
-                <span>
-                  <strong>{choice.name || "Main folder"}</strong>
-                  <span className="folderHint">
-                    {choice.auxiliary
-                      ? "Supporting files or example. Usually not needed to start."
-                      : choice.role === "project" || choice.role === "app"
-                        ? folderHint(choice)
-                        : choice.hint || folderHint(choice)}
+            {found?.choices
+              .filter(
+                (choice) =>
+                  showSupporting ||
+                  !choice.auxiliary ||
+                  found.choices.every((c) => c.auxiliary),
+              )
+              .map((choice) => (
+                <button
+                  key={choice.path}
+                  onClick={() => {
+                    picker.current.close();
+                    open(choice.path, true, found.cloned, found.slug);
+                  }}
+                >
+                  <span>
+                    <strong>{choice.name || "Main folder"}</strong>
+                    <span className="folderHint">
+                      {choice.auxiliary
+                        ? "Supporting files or example. Usually not needed to start."
+                        : choice.role === "project" || choice.role === "app"
+                          ? folderHint(choice)
+                          : choice.hint || folderHint(choice)}
+                    </span>
                   </span>
-                </span>
-                <small>{choice.types.join(" + ")}</small>
-              </button>
-            ))}
+                  <small>{choice.types.join(" + ")}</small>
+                </button>
+              ))}
           </div>
+          {found?.choices.some((c) => c.auxiliary) &&
+            found.choices.some((c) => !c.auxiliary) && (
+              <button
+                aria-expanded={showSupporting}
+                onClick={() => expandSupporting(!showSupporting)}
+              >
+                {showSupporting
+                  ? "Hide supporting folders"
+                  : "Show supporting folders and examples"}
+              </button>
+            )}
           {found?.partial && (
             <p>
               Some folders were skipped. Open a deeper folder to search there.
@@ -741,7 +1077,7 @@ function App() {
               : "Closing Hatch stops the projects it started. Use Hide in tray to keep them running."}{" "}
             Apps launched from Apps stay open.
           </p>
-          <Updates notifyUpdate={notifyUpdate} />
+          <HatchUpdates notifyUpdate={notifyUpdate} />
           <details>
             <summary>Open by folder path</summary>{" "}
             <form
@@ -803,6 +1139,7 @@ function App() {
         </dialog>
         {trayRestart && (
           <Launch
+            onRescan={recoverProject}
             key={trayRestart.pid}
             autoClose={() => requestRestart(null)}
             restart={trayRestart}
@@ -843,9 +1180,43 @@ function App() {
             <article role="status">{busy ? "Opening project…" : error}</article>
           )}
           {running ? (
-            <Running open={open} runs={runs} started={started} />
+            <Running
+              recover={(path, area) =>
+                open(path, true, false, null, true, area)
+              }
+              busy={busy}
+              open={open}
+              runs={runs}
+              started={started}
+            />
+          ) : library === "updates" ? (
+            <Updates
+              projects={projects}
+              sessions={runs.items}
+              save={save}
+              open={open}
+              disabled={busy}
+            />
+          ) : library === "doctor" ? (
+            <Doctor
+              projects={projects}
+              open={open}
+              Install={Install}
+              apps={(path) => {
+                locateApp.current = path;
+                show("apps");
+              }}
+              onChecked={(data) => save(record(projects, data))}
+              apply={(data) => {
+                set(data);
+                navigate(
+                  data.steps.length > 0 || data.checks.some((c) => !c.ok),
+                );
+              }}
+            />
           ) : library === "apps" ? (
             <Apps
+              locateApp={locateApp}
               suggestion={downloadSource}
               dismiss={() => suggestSource(null)}
             />
@@ -862,6 +1233,8 @@ function App() {
           ) : library ? (
             <Library
               quickStart={quickStart}
+              viewSession={viewSession}
+              review={(path) => quickStart(path, true)}
               sessions={runs.items}
               started={started}
               projects={projects}
@@ -894,7 +1267,7 @@ function App() {
                       </button>
                     </>
                   )}
-                  {found.slug && !r.scripts?.length && (
+                  {!guided && found.slug && !r.scripts?.length && (
                     <ProjectHelp slug={found.slug} />
                   )}
                 </div>
@@ -911,17 +1284,36 @@ function App() {
                   app cannot start.
                 </p>
               )}
-              {r.launch?.desktop && (
+              {!guided && r.launch?.desktop && (
                 <p className="desktopNotice">
                   Opens in its own window. The first start can take a few
                   minutes.
                 </p>
               )}
+              {!!r.missingPackages?.length && (
+                <p role="alert">
+                  Hatch Doctor couldn’t find {r.missingPackages.join(", ")}.
+                  Review the project instructions before starting.
+                </p>
+              )}
               <div className="heading">
-                <h2>{plan ? "Setup plan" : "Project status"}</h2>
-                {!sample && <ProjectTerminal key={r.path} path={r.path} />}
+                <h2>
+                  {guided
+                    ? "First run"
+                    : plan
+                      ? "Setup plan"
+                      : "Project status"}
+                </h2>
+                {!guided && !sample && (
+                  <ProjectTerminal key={"terminal:" + r.path} path={r.path} />
+                )}
                 {!busy && !sample && !plan && (
-                  <Launch key={r.path} report={r} started={started} />
+                  <Launch
+                    onRescan={recoverProject}
+                    key={"launch:" + r.path}
+                    report={r}
+                    started={started}
+                  />
                 )}
                 {!sample && (
                   <button onClick={() => open(r.path, true)} disabled={busy}>
@@ -934,15 +1326,22 @@ function App() {
                 <>
                   <div className="panel setupGuide">
                     <div aria-live="polite">
-                      <small>
-                        {sample ? "PRACTICE" : "YOUR NEXT STEP"} &middot;{" "}
-                        {r.checks.length - n} of {r.checks.length} checks passed
-                      </small>
-                      <progress
-                        aria-label="Checks passed"
-                        value={r.checks.length - n}
-                        max={r.checks.length || 1}
-                      />
+                      {guided ? (
+                        <FirstRunProgress report={r} guide={guide} />
+                      ) : (
+                        <>
+                          <small>
+                            {sample ? "PRACTICE" : "YOUR NEXT STEP"} &middot;{" "}
+                            {r.checks.length - n} of {r.checks.length} checks
+                            passed
+                          </small>
+                          <progress
+                            aria-label="Checks passed"
+                            value={r.checks.length - n}
+                            max={r.checks.length || 1}
+                          />
+                        </>
+                      )}
                       <h3>{guide.title}</h3>
                       <p>{guide.text}</p>
                       {guide.detail && (
@@ -951,16 +1350,74 @@ function App() {
                         </p>
                       )}
                     </div>
+                    {guide.picker && !busy && (
+                      <button
+                        className="primary"
+                        onClick={() => {
+                          const panel = toolPicker.current;
+                          panel.open = true;
+                          const select = panel.querySelector(
+                            '[data-tool="' + guide.picker + '"]',
+                          );
+                          select?.focus();
+                          select?.scrollIntoView({ block: "center" });
+                        }}
+                      >
+                        {guide.pickerLabel}
+                        <ArrowRight />
+                      </button>
+                    )}
                     {!busy && (
                       <Install
-                        key={r.path}
+                        key={"setup:" + r.path}
                         report={r}
                         update={update}
                         guide={guide}
+                        guided={guided}
+                        reviewedPython={reviewedPython}
+                        launchButton={launchButton}
                       />
                     )}
                     {guide.action === "launch" && !busy && (
-                      <Launch key={r.path} report={r} started={started} />
+                      <Launch
+                        onRescan={recoverProject}
+                        trigger={launchButton}
+                        key={"start:" + r.path}
+                        report={r}
+                        started={started}
+                      />
+                    )}
+                    {guided && !busy && (
+                      <>
+                        {guide.action === "pip" && (
+                          <button
+                            onClick={() =>
+                              reviewedPython(r.pythonPackages.command)
+                            }
+                          >
+                            Already installed
+                          </button>
+                        )}
+                        {typeof source === "string" &&
+                          (!guide.action ||
+                            guide.action === "instructions" ||
+                            guide.action === "manual") && (
+                            <ProjectHelp slug={source} />
+                          )}
+                        <div className="firstRunFooter">
+                          <button onClick={() => show(true)}>
+                            Finish later
+                          </button>
+                          <button
+                            onClick={() => {
+                              finishFirstRun(r.path);
+                              page(false);
+                            }}
+                          >
+                            Use project overview
+                          </button>
+                        </div>
+                      </>
                     )}
                     {guide.action === "demo" && (
                       <button
@@ -1028,10 +1485,13 @@ function App() {
                             " setup " +
                             (n === 1 ? "step" : "steps") +
                             " remaining"
-                          : "All checks passed"}
+                          : r.missingPackages?.length
+                            ? "Check packages"
+                            : "All checks passed"}
                       </strong>
                       <button onClick={() => page(true)}>
-                        View setup plan <ArrowRight />
+                        {source ? "Continue setup" : "View setup plan"}{" "}
+                        <ArrowRight />
                       </button>
                     </div>
                     <details className="checksFold">
@@ -1058,7 +1518,7 @@ function App() {
                 </>
               )}
               {r.runtimes?.length > 0 && (
-                <details className="setupChecklist runtimes">
+                <details ref={toolPicker} className="setupChecklist runtimes">
                   <summary>Choose project tools</summary>
                   <p>
                     Choose an installed tool for this folder until Hatch closes.
@@ -1070,6 +1530,7 @@ function App() {
                       {runtime.label}
                       <select
                         disabled={busy}
+                        data-tool={runtime.tool}
                         value={runtime.selected || ""}
                         onChange={async (e) => {
                           const dir = e.target.value || null;

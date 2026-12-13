@@ -1,4 +1,11 @@
-import { releasePlan, sourceGuide, setupEstimate } from "./releases.js";
+﻿import {
+  fileChoice,
+  previewGuide,
+  terminalDownload,
+  releasePlan,
+  sourceGuide,
+  setupEstimate,
+} from "./releases.js";
 import { listen } from "@tauri-apps/api/event";
 import Troubleshooting from "./Troubleshooting.jsx";
 import React, { useRef, useState } from "react";
@@ -63,6 +70,8 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
               "go.mod",
               "pyproject.toml",
               "requirements.txt",
+              "manage.py",
+              "streamlit_app.py",
               "main.py",
               "app.py",
               "Dockerfile",
@@ -80,8 +89,13 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
             /\.(slnx?|csproj|vbproj|fsproj)$/i.test(f.name),
         )
         .map((f) => f.name);
-      const plan = releasePlan(slug, release, arch),
-        guide = sourceGuide(repo.description, text);
+      const plan = releasePlan(slug, release, arch);
+      const guide = await previewGuide(
+        sourceGuide(repo.description, text),
+        files,
+        plan,
+        get,
+      );
       const local = isTauri()
         ? await invoke("preview_tools", { files: markers }).catch(() => [])
         : [];
@@ -103,17 +117,10 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
   const log = useRef(null);
   const name = slug?.split("/")[1];
   const [linked, markLinked] = useState(false);
-  const [enabled, setEnabled] = useState(null);
-  const [settingsError, setSettingsError] = useState("");
-  async function configure(enable) {
-    setSettingsError("");
-    setEnabled(null);
-    try {
-      setEnabled(await invoke("link_setting", { enable }));
-    } catch (e) {
-      setSettingsError(String(e));
-    }
-  }
+  const [linkError, setLinkError] = useState("");
+  React.useEffect(() => {
+    if (isTauri()) invoke("link_status").catch((e) => setLinkError(String(e)));
+  }, []);
   React.useEffect(() => {
     if (!isTauri()) return;
     let disposed = false;
@@ -385,36 +392,7 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
           </>
         )}
       </div>
-      {!busy && isTauri() && !result && (
-        <details
-          className="setupChecklist"
-          onToggle={(e) => {
-            if (e.currentTarget.open) configure(null);
-          }}
-        >
-          <summary>Open with Hatch links</summary>
-          <p>
-            Let Windows open hatchdesk:// links in this copy of Hatch for your
-            account. Links only fill in the repository address. Disable this
-            before moving or removing this copy.
-          </p>
-          {settingsError ? (
-            <p role="alert">{settingsError}</p>
-          ) : (
-            <button
-              type="button"
-              disabled={enabled === null}
-              onClick={() => configure(!enabled)}
-            >
-              {enabled === null
-                ? "Checking..."
-                : enabled
-                  ? "Disable links"
-                  : "Enable links"}
-            </button>
-          )}
-        </details>
-      )}
+      {linkError && !result && <p role="status">{linkError}</p>}
       <div className="choices">
         {saving ? null : cloning ? (
           <button
@@ -482,9 +460,11 @@ export function ReleaseChoice({
   cloning,
 }) {
   const { state, files, tag } = plan;
-  const [selection, select] = useState(state === "match" ? files[0].name : "");
+  const { initial, warning } = fileChoice(plan);
+  const [selection, select] = useState(initial);
   const [error, fail] = useState("");
   const chosen = files.find((f) => f.name === selection);
+  const terminal = terminalDownload(guide, chosen);
   const [received, update] = useState(0);
   const [saved, complete] = useState("");
   async function save() {
@@ -540,8 +520,12 @@ export function ReleaseChoice({
     state === "source" || (!files.length && guide?.kind && state !== "offline");
   const heading = {
     source: "Source code only",
-    match: "Likely Windows match",
-    review: "Check which file you need",
+    match:
+      chosen?.name === initial
+        ? "Likely Windows match"
+        : "Alternative download",
+    review:
+      files.length === 1 ? "Review this download" : "Check which file you need",
     manual: "No clear Windows download",
     none: "No stable release found",
     offline: "Could not check releases",
@@ -556,10 +540,8 @@ export function ReleaseChoice({
       </p>
       {files.length ? (
         <>
-          {state === "review" && (
-            <p>Check the author's instructions before choosing a file.</p>
-          )}
-          {(files.length > 1 || state === "review") && (
+          {warning && <p>{warning}</p>}
+          {files.length > 1 && (
             <select
               disabled={saving || cloning}
               aria-label="Windows file"
@@ -570,10 +552,13 @@ export function ReleaseChoice({
                 fail("");
               }}
             >
-              <option value="">Choose a file</option>
+              {!initial && <option value="">Choose a file</option>}
               {files.map((f) => (
                 <option key={f.name} value={f.name}>
-                  {f.name}
+                  {state === "match" && f.name === initial
+                    ? "Suggested - "
+                    : ""}
+                  {f.label} / {f.cpu || "Processor unknown"} - {f.name}
                 </option>
               ))}
             </select>
@@ -584,9 +569,17 @@ export function ReleaseChoice({
                 <code>{chosen.name}</code>
               </p>
               <small>
-                {chosen.kind} / {chosen.cpu || "Processor unspecified"} /{" "}
+                {chosen.label} / {chosen.cpu || "Processor unspecified"} /{" "}
                 {(chosen.size / 1048576).toFixed(1)} MiB
               </small>
+              {!saving && !saved && <p>{chosen.hint}</p>}
+              {terminal && (
+                <p>
+                  This looks like a command-line tool. After setup, open a
+                  terminal and follow the project’s instructions. You may not
+                  see an app window.
+                </p>
+              )}
               {saved ? (
                 <div role="status">
                   <p>
@@ -603,7 +596,7 @@ export function ReleaseChoice({
                   >
                     Show in Downloads
                   </button>
-                  {openApps && (
+                  {openApps && !terminal && (
                     <>
                       <p>
                         Once installed, save the program in Apps for next time.

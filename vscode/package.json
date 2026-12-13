@@ -2,7 +2,7 @@
   "name": "hatch-workspace",
   "displayName": "Hatch for VS Code",
   "description": "Open a local Windows workspace in Hatch or preview a public GitHub repository.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "sklzygit",
   "license": "MIT",
   "repository": {

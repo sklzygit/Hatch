@@ -1,10 +1,16 @@
 ﻿import React, { useState } from "react";
 import { hint, supportReport } from "./diagnostics.js";
 
-export default function Troubleshooting({ stage, lines, failed = true }) {
+export default function Troubleshooting({
+  stage,
+  lines,
+  failed = true,
+  tip = hint(lines),
+  children,
+}) {
   const [preview, show] = useState("");
   const [status, setStatus] = useState("");
-  const tip = hint(lines);
+
   if (!tip && !failed) return null;
   async function copy() {
     try {
@@ -29,6 +35,7 @@ export default function Troubleshooting({ stage, lines, failed = true }) {
           <code>{tip.evidence}</code>
         </details>
       )}
+      {children}{" "}
       <button
         type="button"
         aria-expanded={!!preview}

@@ -246,6 +246,14 @@ test("desktop previews and one-click launch reject changed commands or pending s
     getItem: (key) => (key === quickKey(report.path) ? digest : "Desktop"),
   };
   assert.equal(await approvedTarget(report, storage), target);
+  assert.equal(
+    await approvedTarget({ ...report, missingPackages: ["react"] }, storage),
+    null,
+  );
+  assert.equal(
+    await approvedTarget({ ...report, missingPackages: [] }, storage),
+    target,
+  );
   assert.equal(await approvedTarget({ ...report, steps: [{}] }, storage), null);
   target.body += " changed";
   assert.equal(await approvedTarget(report, storage), null);
@@ -426,4 +434,583 @@ test("setup guidance prioritizes downloads and treats missing tools as source-on
   assert.match(assess("none").next, /Node.js/);
   assert.equal(assess("none", null, []).label, "Setup unclear");
   assert.equal(assess("offline", "CLI").label, "Check unavailable");
+});
+
+test("release choices explain Windows variants without guessing which one to run", () => {
+  const names = [
+    "ToolUserSetup-x64.exe",
+    "Tool-Setup-x64.exe",
+    "Tool-CLI-x64.exe",
+    "Tool-portable-x64.zip",
+    "Tool-x64.msi",
+    "Tool-x64.exe",
+  ];
+  const plan = releasePlan("owner/app", fixture(...names), "x64");
+  assert.equal(plan.state, "review");
+  const files = names.map((n) => plan.files.find((f) => f.name === n));
+  assert.deepEqual(
+    files.map((f) => f.label),
+    [
+      "Installer for your account",
+      "Installer (EXE)",
+      "Command-line tool (EXE)",
+      "Portable ZIP",
+      "Installer (MSI)",
+      "Windows program (EXE)",
+    ],
+  );
+  assert.match(files[2].hint, /terminal/);
+  assert.match(files[3].hint, /Extract/);
+});
+
+import { fileChoice } from "./releases.js";
+test("single files still need review and ambiguous choices stay blank", () => {
+  const choice = (arch, ...names) =>
+    fileChoice(releasePlan("owner/app", fixture(...names), arch));
+  const zip = choice("x64", "tool-windows-x64.zip");
+  assert.equal(zip.initial, "tool-windows-x64.zip");
+  assert.ok(zip.warning);
+  assert.match(choice("x64", "tool.exe").warning, /processor/);
+  assert.match(choice(null, "setup-arm64.exe").warning, /arm64/);
+  const pair = choice("x64", "app-setup-x64.exe", "app-UserSetup-x64.exe");
+  assert.equal(pair.initial, "");
+  assert.match(pair.warning, /account/);
+  assert.equal(choice("x64", "setup-arm64.exe").initial, "");
+});
+
+import { projectGuide } from "./releases.js";
+test("source project hints prefer desktop over its bundled web server", () => {
+  const vite = { scripts: { dev: "vite" } };
+  const files = [{ name: "package.json" }];
+  assert.match(projectGuide({}, files, vite).kind, /web app/);
+  assert.match(
+    projectGuide({}, [...files, { name: "src-tauri" }], vite).kind,
+    /desktop/,
+  );
+  assert.match(
+    projectGuide({}, files, { scripts: { start: "electron ." } }).kind,
+    /desktop/,
+  );
+  assert.match(
+    projectGuide({}, files, { ...vite, main: "index.js", exports: "." }).kind,
+    /library/,
+  );
+  assert.match(
+    projectGuide({}, files, { bin: { demo: "cli.js" } }).kind,
+    /command-line/,
+  );
+  assert.deepEqual(projectGuide({}, files, null), {});
+  assert.deepEqual(
+    projectGuide({}, files, { scripts: { start: "node server.js" } }),
+    {},
+  );
+});
+
+test("setup suggests local tools first and explains pinned versions", () => {
+  const report = {
+    checks: [{ name: "Node.js", ok: false, detail: "20.0.0 / needs >=22" }],
+    steps: [{ title: "Select Node" }],
+    runtimes: [
+      {
+        label: "Node.js",
+        tool: "node",
+        choices: [{ source: "PATH", path: "C:/node" }],
+      },
+    ],
+  };
+  assert.match(nextStep(report).text, /20.0.0/);
+  assert.match(nextStep(report).text, />=22/);
+  assert.equal(nextStep(report).picker, undefined);
+  report.runtimes[0].choices.push({ source: "nvm", path: "C:/other" });
+  assert.equal(nextStep(report).picker, "node");
+  assert.equal(nextStep(report).runtime, undefined);
+  report.checks[0].detail = "Missing";
+  report.steps[0].runtime = "Node.js";
+  assert.equal(nextStep(report).runtime, "Node.js");
+  assert.equal(nextStep(report).picker, "node");
+  report.checks[0].detail = "Conflict: incompatible versions";
+  assert.equal(nextStep(report).picker, undefined);
+});
+
+import { afterSetup } from "./setup.js";
+test("guided setup only offers another review after a successful rescan", () => {
+  const report = {
+    steps: [],
+    checks: [{ name: "Node.js", ok: false }],
+    scripts: [{ name: "dev" }],
+  };
+  const next = (previous) => afterSetup(report, nextStep(report), previous);
+  assert.equal(next("Node.js").action, undefined);
+  assert.match(next("Node.js").message, /Restart Hatch/);
+  assert.equal(next("venv").action, undefined);
+  report.checks[0].ok = true;
+  report.packageInstall = "npm ci";
+  report.steps = [{ title: "Get packages" }];
+  assert.equal(next("Node.js").action, "packages");
+  report.checks.push({ name: "Project packages", ok: false });
+  assert.equal(next("packages").action, undefined);
+  report.steps = [];
+  report.packageInstall = null;
+  report.checks[1].ok = true;
+  assert.equal(next("packages").action, "launch");
+});
+
+import { previewGuide, terminalDownload } from "./releases.js";
+
+test("import previews follow a single declared workspace command without running it", async () => {
+  const files = [{ name: "package.json" }, { name: "whiteboard", type: "dir" }];
+  for (const start of [
+    "pnpm --dir whiteboard start",
+    "npm --prefix whiteboard run start",
+    "yarn --cwd whiteboard start",
+  ]) {
+    const requests = [];
+    const result = await previewGuide(
+      {},
+      files,
+      { files: [], state: "source" },
+      async (path) => {
+        requests.push(path);
+        const scripts =
+          requests.length === 1
+            ? { start }
+            : { start: "pnpm install && vite", dev: "electron ." };
+        return {
+          encoding: "base64",
+          content: Buffer.from(JSON.stringify({ scripts })).toString("base64"),
+        };
+      },
+    );
+    assert.deepEqual(requests, [
+      "/contents/package.json",
+      "/contents/whiteboard/package.json",
+    ]);
+    assert.equal(result.kind, "Likely a web app");
+    assert.match(result.reason, /whiteboard/);
+  }
+});
+
+test("workspace preview falls back on invalid paths, inaccessible manifests and unrecognized scripts", async () => {
+  const files = [{ name: "package.json" }, { name: "app", type: "dir" }];
+  for (const start of [
+    "pnpm --dir ../app start",
+    "pnpm --dir missing start",
+    "pnpm --dir app start && vite",
+    "pnpm --dir app start",
+  ]) {
+    const requests = [];
+    const result = await previewGuide(
+      {},
+      files,
+      { files: [] },
+      async (path) => {
+        requests.push(path);
+        if (requests.length > 1) throw Error("unavailable");
+        return {
+          encoding: "base64",
+          content: Buffer.from(JSON.stringify({ scripts: { start } })).toString(
+            "base64",
+          ),
+        };
+      },
+    );
+    assert.deepEqual(result, {});
+    assert.equal(requests.length, start === "pnpm --dir app start" ? 2 : 1);
+  }
+  for (const plan of [{ files: [{}] }, { files: [], state: "offline" }]) {
+    let count = 0;
+    await previewGuide({}, files, plan, () => count++);
+    assert.equal(count, 0);
+  }
+});
+test("desktop scripts and terminal downloads explain what opens", () => {
+  assert.match(
+    projectGuide({}, [], {
+      scripts: { "electron:dev": "electron-forge start", dev: "vite" },
+    }).kind,
+    /desktop/,
+  );
+  assert.equal(
+    terminalDownload(sourceGuide("GitHub’s official command line tool", ""), {
+      label: "Installer (MSI)",
+    }),
+    true,
+  );
+  assert.equal(
+    terminalDownload({}, { label: "Command-line tool (ZIP)" }),
+    true,
+  );
+  assert.equal(terminalDownload({}, { label: "Installer (MSI)" }), false);
+});
+
+import { launchGuide, preferredLaunch, webCommand } from "./projects.js";
+
+test("launch review remembers a valid choice and falls back to desktop when it disappears", () => {
+  const web = { name: "dev", body: "vite" },
+    desktop = { name: "Desktop", body: "npm run tauri -- dev" };
+  const options = [web, desktop];
+  assert.equal(preferredLaunch(options, null), desktop);
+  assert.equal(preferredLaunch(options, "dev"), web);
+  assert.equal(preferredLaunch(options, "gone"), desktop);
+  assert.equal(preferredLaunch([web], "Desktop"), web);
+  assert.equal(preferredLaunch([], null), undefined);
+  assert.match(launchGuide(desktop).hint, /separate window/);
+  assert.match(launchGuide(web).hint, /Open in browser/);
+});
+test("import and launch agree about browsers and avoid guessing from script names", () => {
+  for (const body of [
+    "vite",
+    "vite preview --host",
+    "next start",
+    "npm install && vite",
+    "react-scripts start",
+    "webpack serve",
+  ]) {
+    assert.equal(webCommand(body), true);
+    assert.match(
+      projectGuide({}, [], { scripts: { start: body } }).kind,
+      /web app/,
+    );
+    assert.match(launchGuide({ name: "start", body }).label, /Browser/);
+  }
+  for (const body of [
+    "vite build",
+    "vite --version && exit",
+    "next build",
+    "node server.js",
+    "vite-node app.js",
+    "echo vite",
+    null,
+  ]) {
+    assert.equal(webCommand(body), false);
+    assert.equal(launchGuide({ name: "dev", body }).label, "dev");
+  }
+});
+
+import { canReviewRetry } from "./setup.js";
+test("recovery distinguishes temporary failures, cancellation and changed commands", () => {
+  for (const message of ["npm ERR! EAI_AGAIN", "ECONNRESET", "EBUSY"])
+    assert.equal(hint([message]).recovery, "retry");
+  for (const message of [
+    "Operation cancelled",
+    "EACCES",
+    "ENOSPC",
+    "ERESOLVE",
+    "ERR_PNPM_OUTDATED_LOCKFILE",
+  ])
+    assert.notEqual(hint(["ECONNRESET", message]).recovery, "retry");
+  for (const message of [
+    "Setup requirements changed",
+    "Python environment changed. Rescan.",
+    "Project requirements or script changed.",
+    "MODULE_NOT_FOUND",
+  ])
+    assert.equal(hint([message]).recovery, "rescan");
+});
+test("a retry review requires the same missing packages and working tools", () => {
+  const report = {
+    steps: [{ title: "Install packages", command: "npm ci" }],
+    checks: [
+      { name: "Node.js", ok: true },
+      { name: "npm", ok: true },
+      { name: "Project packages", ok: false },
+    ],
+    packageInstall: "npm ci",
+  };
+  assert.equal(canReviewRetry(report, "npm ci"), true);
+  assert.equal(canReviewRetry(report, "npm install"), false);
+  assert.equal(
+    canReviewRetry({ ...report, packageInstall: null }, "npm ci"),
+    false,
+  );
+  for (const check of report.checks) {
+    const checks = report.checks.map((c) =>
+      c === check ? { ...c, ok: !c.ok } : c,
+    );
+    assert.equal(canReviewRetry({ ...report, checks }, "npm ci"), false);
+  }
+});
+
+import { libraryRows, runningSession } from "./projects.js";
+test("library search combines status, favourite, project kind and tools", () => {
+  const p = {
+    name: "Orbit",
+    tags: ["Vite"],
+    kind: "Desktop app",
+    path: "C:/Orbit",
+    issues: 2,
+    scanned: 1,
+    pinned: true,
+  };
+  const sessions = [
+    { path: "c:/orbit", status: "Exited 0" },
+    { path: "c:\\Orbit\\", status: "Running" },
+  ];
+  assert.equal(runningSession(p, sessions), sessions[1]);
+  assert.equal(
+    libraryRows(
+      [p],
+      sessions,
+      " orbit   favourite desktop vite running ",
+      "recent",
+    ).length,
+    1,
+  );
+  assert.equal(libraryRows([p], [], "running", "name").length, 0);
+  assert.equal(
+    libraryRows([p], [], "setup", "recent")[0].status,
+    "2 setup steps",
+  );
+});
+test("library sorts without changing persisted project order", () => {
+  const rows = ["Beta", "App 10", "App 2"].map((name, i) => ({
+    name,
+    path: name,
+    tags: [],
+    scanned: i + 1,
+    pinned: i === 0,
+  }));
+  const first = (sort) =>
+    libraryRows(rows, [{ path: "App 10", status: "Running" }], "", sort)[0].p
+      .name;
+  assert.equal(first("pinned"), "Beta");
+  assert.equal(first("name"), "App 2");
+  assert.equal(first("recent"), "App 2");
+  assert.equal(first("running"), "App 10");
+  assert.equal(rows[0].name, "Beta");
+});
+
+import { doctorResult } from "./projects.js";
+test("Doctor distinguishes failed checks, partial installs and missing launch targets", () => {
+  const data = { steps: [], checks: [] };
+  assert.match(doctorResult(data).message, /No launch/);
+  assert.equal(doctorResult({ ...data, missingPackages: ["react"] }).ok, false);
+  assert.equal(
+    doctorResult({ ...data, checks: [{ name: "Python", ok: false }] }).ok,
+    false,
+  );
+  assert.equal(doctorResult({ ...data, steps: [{}] }).ok, false);
+});
+test("scans refresh searchable project metadata without losing favourites", () => {
+  const icon = "data:image/png;base64,abc";
+  const row = record([{ path: "C:/demo", pinned: true }], {
+    path: "C:/demo",
+    name: "Sketch",
+    tags: [],
+    steps: [],
+    description: "Drawing tool",
+    version: "1.2",
+    icon,
+  })[0];
+  assert.equal(row.icon, icon);
+  assert.equal(row.pinned, true);
+  assert.equal(libraryRows([row], [], "drawing 1.2", "name").length, 1);
+});
+
+test("Rescanning clears a partial installation warning", () => {
+  const data = { path: "C:/demo", tags: [], steps: [], scripts: [] };
+  const rows = record([], { ...data, missingPackages: ["react"] });
+  const status = (p) => libraryRows(p, [], "", "recent")[0].status;
+  assert.equal(status(rows), "Check packages");
+  assert.equal(status(record(rows, data)), "All checks passed");
+});
+
+test("Partial packages need a supported repair before launch", () => {
+  const report = {
+    checks: [],
+    steps: [],
+    missingPackages: ["react"],
+    scripts: [{ name: "dev" }],
+  };
+  assert.equal(nextStep(report).action, undefined);
+  assert.equal(
+    nextStep({ ...report, packageInstall: "npm install --ignore-scripts" })
+      .action,
+    "packages",
+  );
+});
+
+import { updateSummary } from "./appUpdates.js";
+test("Batch updates distinguish newer releases from unresolved checks", () => {
+  assert.equal(
+    updateSummary([
+      "available",
+      "Update available",
+      "current",
+      undefined,
+      "Compare manually",
+      "diverged",
+      "ahead",
+    ]),
+    "Checks finished. 2 items have updates. 3 to review.",
+  );
+  assert.equal(
+    updateSummary(["Up to date", "available"]),
+    "Checks finished. 1 item has updates.",
+  );
+});
+
+test("Python web apps use Python previews and browser guidance", () => {
+  for (const [name, body, framework] of [
+    [
+      "manage.py",
+      "python -u manage.py runserver 127.0.0.1:8000 --noreload",
+      "Django",
+    ],
+    [
+      "streamlit_app.py",
+      ".venv/Scripts/python.exe -u -m streamlit run streamlit_app.py --server.address=127.0.0.1",
+      "Streamlit",
+    ],
+  ]) {
+    const script = { name, body };
+    assert.equal(commandPreview(script), body);
+    assert.equal(launchGuide(script).label, framework + " website");
+    assert.match(launchGuide(script).hint, /Open in browser/);
+    assert.equal(projectKind({ tags: [framework] }), "Web interface");
+    assert.match(projectGuide({}, [{ name }], null).kind, /Python web app/);
+  }
+});
+
+test("Python setup reviews packages separately before offering a launch", () => {
+  const report = {
+    checks: [{ name: "Python", ok: true }],
+    steps: [],
+    pythonEnv: false,
+    pythonPackages: { packages: ["django"] },
+    scripts: [{ name: "manage.py" }],
+  };
+  assert.equal(nextStep(report).action, undefined);
+  report.pythonEnv = true;
+  report.pythonPackages.command = "reviewed pip command";
+  assert.equal(afterSetup(report, nextStep(report), "venv").action, "pip");
+  assert.equal(afterSetup(report, nextStep(report), "pip").action, "launch");
+  report.pythonPackages = { manual: "Manual setup" };
+  assert.equal(afterSetup(report, nextStep(report), "venv").action, undefined);
+});
+
+import { processRecovery } from "./diagnostics.js";
+test("Only failed sessions with loaded output offer recovery", () => {
+  const lines = ["ModuleNotFoundError: No module named 'private-name'"];
+  for (const status of ["Running", "Stopped", "Finished", "Exited 0"])
+    assert.equal(processRecovery({ status, lines }), null);
+  assert.equal(processRecovery({ status: "Exited 1", lines: null }), null);
+  assert.equal(processRecovery({ status: "Exited -1", lines }).area, "python");
+  assert.equal(
+    processRecovery({ status: "Exited 1", lines: [] }).area,
+    "general",
+  );
+  assert.doesNotMatch(supportReport("Process", lines), /private-name/);
+});
+test("Failure guidance follows the scan without using logs as package names", () => {
+  for (const [line, area] of [
+    ["ModuleNotFoundError: No module named 'unknown'", "python"],
+    ["Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'unknown'", "packages"],
+    ["Missing environment variable API_KEY", "settings"],
+    ["EBADENGINE", "runtime"],
+  ]) {
+    const failure = processRecovery({ status: "Exited 1", lines: [line] });
+    assert.equal(failure.area, area);
+    const report = {
+      checks: [],
+      steps: [],
+      scripts: [{ name: "dev" }],
+      launchIssue: failure.area,
+    };
+    const guide = nextStep(report);
+    assert.match(guide.title, /launch failed/);
+    assert.doesNotMatch(guide.text, /unknown|API_KEY/);
+    assert.equal(
+      nextStep({ ...report, packageInstall: "npm ci" }).action,
+      "packages",
+    );
+  }
+});
+test("pip, dependency conflicts and busy Windows ports give specific help", () => {
+  assert.match(hint(["No module named pip"]).title, /pip/);
+  assert.match(
+    hint(["No matching distribution found for some-library"]).title,
+    /Python download/,
+  );
+  assert.match(hint(["ResolutionImpossible"]).title, /versions/);
+  assert.match(hint(["WinError 10048"]).title, /port/);
+  assert.equal(
+    hint(["Python entry point changed. Rescan."]).recovery,
+    "rescan",
+  );
+});
+
+test("Settings review uses structured missing names and keeps values out of the library", () => {
+  const report = {
+    path: "C:/Demo",
+    name: "Demo",
+    checks: [{ name: "Environment", ok: false }],
+    steps: [{ title: "Add these keys to .env: TOKEN" }],
+    missingSettings: ["TOKEN"],
+  };
+  assert.equal(nextStep(report).action, "settings");
+  assert.equal(nextStep(report, true).action, "demo");
+  assert.equal(
+    nextStep({ ...report, missingSettings: undefined }).action,
+    "manual",
+  );
+  assert.doesNotMatch(JSON.stringify(record([], report)), /TOKEN/);
+});
+
+import { firstRunGuide } from "./setup.js";
+test("First run follows the new scan and never invents a start command", () => {
+  const ready = {
+    steps: [],
+    checks: [],
+    scripts: [{ name: "dev", body: "vite" }],
+  };
+  assert.equal(firstRunGuide(ready).action, "launch");
+  assert.equal(firstRunGuide({ ...ready, scripts: [] }).action, "instructions");
+  const settings = {
+    ...ready,
+    steps: [{ title: "Add .env" }],
+    checks: [{ name: "Environment", ok: false }],
+    missingSettings: ["TOKEN"],
+  };
+  assert.equal(
+    firstRunGuide({ ...settings, packageInstall: "npm ci" }).action,
+    "packages",
+  );
+  assert.equal(firstRunGuide(settings).action, "settings");
+  assert.notEqual(
+    firstRunGuide({ ...ready, missingPackages: ["react"] }).action,
+    "launch",
+  );
+});
+test("First run keeps Python environment and package approvals separate", () => {
+  const report = {
+    steps: [],
+    checks: [],
+    scripts: [{ name: "app.py" }],
+    pythonEnv: false,
+    pythonPackages: { packages: ["requests"] },
+  };
+  assert.equal(firstRunGuide(report).action, "venv");
+  report.pythonEnv = true;
+  report.pythonPackages.command = "review";
+  assert.equal(firstRunGuide(report).action, "pip");
+  assert.equal(firstRunGuide(report, true).action, "launch");
+});
+test("First run survives rescans without storing the scanned commands", () => {
+  const report = {
+    path: "C:/Example",
+    name: "Example",
+    tags: [],
+    steps: [],
+    scripts: [{ name: "dev", body: "private command" }],
+  };
+  const saved = record([], { ...report, firstRun: "owner/example" });
+  const again = record(saved, report);
+  assert.equal(again[0].firstRun, "owner/example");
+  assert.equal(libraryRows(again, [], "", "recent")[0].status, "First run");
+  assert(!JSON.stringify(again).includes("private command"));
+  assert.equal(
+    record(again, { ...report, firstRun: false })[0].firstRun,
+    false,
+  );
 });

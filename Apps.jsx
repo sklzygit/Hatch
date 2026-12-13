@@ -4,6 +4,7 @@ import { relocateSource } from "./appUpdates.js";
 import React, { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  Star,
   AppWindow,
   FolderOpen,
   Search,
@@ -19,7 +20,27 @@ const name = (path) =>
     .pop()
     .replace(/\.exe$/i, "");
 
-export default function Apps({ suggestion, dismiss }) {
+export default function Apps({ suggestion, dismiss, locateApp }) {
+  const [sort, sortBy] = useState(() => localStorage.savedAppSort || "name");
+  const [preferences, updatePreferences] = useState(() => {
+    try {
+      return JSON.parse(localStorage.savedAppOrder || "{}") || {};
+    } catch {
+      return {};
+    }
+  });
+  function changePrefs(path, patch, old) {
+    const next = { ...preferences };
+    if (old) delete next[old.toLowerCase()];
+    if (path) next[path.toLowerCase()] = patch;
+    updatePreferences(next);
+    try {
+      localStorage.savedAppOrder = JSON.stringify(next);
+    } catch {
+      /* Keep session preferences if storage is full. */
+    }
+  }
+  const prefs = (path) => preferences[path.toLowerCase()] || {};
   const [apps, setApps] = useState([]),
     [found, discover] = useState(null),
     [query, search] = useState("");
@@ -47,7 +68,11 @@ export default function Apps({ suggestion, dismiss }) {
       if (Array.isArray(list)) setApps(list);
     });
   useEffect(() => {
-    reload();
+    const old = locateApp?.current;
+    if (old) locateApp.current = null;
+    reload().then(() => {
+      if (old) pick(old);
+    });
   }, []);
   function find() {
     run(async () => {
@@ -70,6 +95,8 @@ export default function Apps({ suggestion, dismiss }) {
     run(async () => {
       setApps(await invoke("edit_app", pending));
       relocateSource(pending.old, pending.new);
+      if (pending.old)
+        changePrefs(pending.new, prefs(pending.old), pending.old);
       say(
         pending.new
           ? name(pending.new) + " saved."
@@ -84,6 +111,7 @@ export default function Apps({ suggestion, dismiss }) {
     run(async () => {
       try {
         await invoke("launch_app", { path });
+        changePrefs(path, { ...prefs(path), lastLaunch: Date.now() });
         say("Asked Windows to open " + name(path) + ".");
       } catch (e) {
         setApps(await invoke("saved_apps"));
@@ -100,8 +128,29 @@ export default function Apps({ suggestion, dismiss }) {
           .map((path) => ({ path }))
       : apps.slice()
   )
-    .filter((a) => a.path.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => name(a.path).localeCompare(name(b.path)));
+    .filter((a) =>
+      [a.path, a.product, a.version]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    )
+    .sort((a, b) => {
+      const field =
+        sort === "recent"
+          ? "lastLaunch"
+          : sort === "favourites"
+            ? "starred"
+            : null;
+      const delta =
+        !browsing && field
+          ? Number(prefs(b.path)[field] || 0) -
+            Number(prefs(a.path)[field] || 0)
+          : 0;
+      return (
+        delta ||
+        (a.product || name(a.path)).localeCompare(b.product || name(b.path))
+      );
+    });
   return (
     <div className="library appLibrary">
       <h1>{browsing ? "Add from this PC" : "Your apps"}</h1>
@@ -182,16 +231,32 @@ export default function Apps({ suggestion, dismiss }) {
           </div>
           {busy && <p role="status">Working...</p>}
           {(browsing || apps.length > 0) && (
-            <div className="find">
-              <Search />
-              <input
-                type="search"
-                aria-label="Search apps"
-                placeholder="Search by app name or location"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <small>{rows.length} shown</small>
+            <div className="libraryControls">
+              <div className="find">
+                <Search />
+                <input
+                  type="search"
+                  aria-label="Search apps"
+                  placeholder="Search by app name or location"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <small>{rows.length} shown</small>
+              </div>
+              {!browsing && (
+                <select
+                  aria-label="Sort apps"
+                  value={sort}
+                  onChange={(e) => {
+                    sortBy(e.target.value);
+                    localStorage.savedAppSort = e.target.value;
+                  }}
+                >
+                  <option value="name">Name (A–Z)</option>
+                  <option value="recent">Recently launched</option>
+                  <option value="favourites">Favourites first</option>
+                </select>
+              )}
             </div>
           )}
           {!rows.length && !busy && (
@@ -212,12 +277,35 @@ export default function Apps({ suggestion, dismiss }) {
             </div>
           )}
           <div className="cards">
-            {rows.map(({ path, ready }) => (
+            {rows.map(({ path, ready, product, version, icon }) => (
               <div key={path} className="panel project">
                 <div className="tools">
-                  <AppWindow />
+                  {icon ? (
+                    <img className="appIcon" src={icon} alt="" />
+                  ) : (
+                    <AppWindow />
+                  )}
                   {!browsing && (
                     <>
+                      <button
+                        disabled={busy}
+                        aria-pressed={!!prefs(path).starred}
+                        aria-label={
+                          (prefs(path).starred
+                            ? "Remove from favourites: "
+                            : "Add to favourites: ") + name(path)
+                        }
+                        onClick={() =>
+                          changePrefs(path, {
+                            ...prefs(path),
+                            starred: !prefs(path).starred,
+                          })
+                        }
+                      >
+                        <Star
+                          fill={prefs(path).starred ? "currentColor" : "none"}
+                        />
+                      </button>
                       <details className="manageApp">
                         <summary>Manage</summary>
                         <small className="appPath">{path}</small>
@@ -246,7 +334,15 @@ export default function Apps({ suggestion, dismiss }) {
                     </>
                   )}
                 </div>
-                <h2 className="clip">{name(path)}</h2>
+                <h2 className="clip" title={path}>
+                  {product || name(path)}
+                </h2>
+                {!browsing && (
+                  <small className="clip" title={path}>
+                    {path.split("\\").pop()}
+                    {version && " · " + version}
+                  </small>
+                )}
                 {browsing && <small className="appPath">{path}</small>}
                 {!browsing && (
                   <AppUpdates

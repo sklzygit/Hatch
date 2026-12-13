@@ -1,6 +1,6 @@
 [package]
 name="hatchdesk-desktop"
-version="0.4.0"
+version="0.5.0"
 edition="2021"
 license="MIT"
 repository="https://github.com/sklzygit/Hatch"
@@ -12,9 +12,12 @@ tempfile="3"
 hatchdesk= {path=".."}
 tauri= { version = "2", features = ["tray-icon"] }
 serde_json="1"
-windows-sys = { version = "0.61.2", features = ["Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 tauri-plugin-single-instance = "2"
 winreg = "0.55"
+png="0.18"
+base64="0.22"
+toml="1.2.3"
 portable-pty = "0.9"
 [build-dependencies]
 tauri-build= { version = "2", features = [] }

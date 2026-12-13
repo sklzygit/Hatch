@@ -95,8 +95,8 @@ Expand **Create a README badge** to preview the Markdown. The badge uses an HTTP
 
 ### Review and start
 
-1. Open **Setup plan**. Review each command and approve only projects you trust.
-2. Fill in missing settings in your own `.env` file. Never commit secrets. Select **Rescan**.
+1. Follow **First run** after importing. For an existing folder, open **Setup plan**. Choose **Finish later** to pause and **Continue setup** in Library to resume.
+2. Choose **Add settings** to fill in missing names from `.env.example`. Blank fields are skipped. Hatch saves values in plain text in `.env` and checks that Git ignores the file in repositories. Only enter secrets for trusted projects. Never put secrets in public browser settings.
 3. When checks pass, choose **Review launch**. Read the command before approving it. It runs with your permissions.
 
 > **What opens?** A desktop app opens a window. For a website, open the local link in **Processes**. Some projects have no launchable app.
@@ -119,9 +119,9 @@ Select **Setup plan** for the next recommended step. Expand **Setup order and co
 
 Hatch supports npm, standalone pnpm and Yarn Classic installed through npm, and the Bun executable. For modern Yarn, install Corepack through npm and use a project with an exact packageManager version such as yarn@4.6.0. Review the displayed version before approving the download. Hatch detects .pnp.cjs and .pnp.js. It can also use Corepack for pinned pnpm versions. Existing lockfiles use npm ci or frozen installs. Missing lockfiles can be created. Installation scripts are skipped, but project configuration can still affect the installer. Only approve trusted projects.
 
-Fill missing keys in your own .env file. Never commit secret values. Select **Rescan**. When all checks pass, use **Review launch** to choose an npm script, Python main.py or app.py, a Rust src/main.rs binary or a Go main package. Read the command before approving. It runs with your permissions. Only run trusted code.
+After editing files manually, select **Rescan**. When all checks pass, use **Review launch** to choose an npm script, Python main.py or app.py, a Rust src/main.rs binary or a Go main package. Read the command before approving. It runs with your permissions. Only run trusted code.
 
-Python uses the project's .venv interpreter when present. Install Python dependencies yourself. Rust and Go use cargo run and go run . respectively. Builds can download code or change project files.
+Python uses the project's .venv interpreter when present. Choose **Create Python environment**, then **Review Python packages** to install supported requirements.txt entries as prebuilt PyPI packages. Hatch checks for dependency conflicts. For custom indexes, local paths or source builds, follow the project instructions. Supported Django and Streamlit apps open in your browser. Rust and Go use cargo run and go run . respectively. Builds can download code or change project files.
 
 </details>
 
@@ -142,7 +142,7 @@ Open **Processes** to inspect output, open a detected local server, stop a proje
 <details>
 <summary>Folder shortcuts and Python environments</summary>
 
-Drop a project folder on the window to scan it. **Check for downloads** sends the repository name to GitHub on request. For Python projects you can create a fresh .venv, then install dependencies manually.
+Drop a project folder on the window to scan it. **Check for downloads** sends the repository name to GitHub on request. For Python projects you can create a fresh .venv, then review supported dependencies.
 
 </details>
 
@@ -202,6 +202,8 @@ description = "Start the website locally"
 The launch name must match an independently detected target. The file can suggest a default and describe it in up to 180 characters. It cannot define commands or grant permission to run them. Personal launch preferences take priority. Review the actual command and repository code before starting.
 
 ## Troubleshooting
+
+Open **Hatch Doctor**, select a project and choose **Check project**. Review any suggested repair before approving. For a missing program, choose **Locate program**, select its new executable and confirm the path. After a failed launch, **Processes** shows troubleshooting suggestions and a route back to setup.
 
 ### Find the problem
 
@@ -293,10 +295,12 @@ Review the release notes before downloading. Use **Save to Downloads** to keep t
 
 ## Update a project from GitHub
 
+Choose **Updates → Check all** to check GitHub projects and linked apps together. **Stop checks** stops after the current request. Reviewing changes leaves your project files alone. Local edits block applying an update.
+
 1. Stop apps that use the folder. Updating affects the entire repository.
 2. In **Library**, choose **Check for updates**. Confirm the owner, branch and folder.
 3. Select **Check GitHub now** and review incoming changes.
-4. Choose **Update project**, then **Scan updated project** to review setup changes.
+4. Choose **Update project**. Hatch scans the updated files and shows any setup changes.
 
 > **If Hatch stops** — Save your work or ask a maintainer for help. Never delete unfamiliar files to clear a warning.
 
@@ -307,7 +311,7 @@ Review the release notes before downloading. Use **Save to Downloads** to keep t
 
 **Update project** moves the branch to the reviewed commit only when Git can fast-forward. Hatch checks again for local changes and stops if the review is stale. It won't discard your edits, combine diverged histories, or push commits. If you see a warning, save local work in Git or ask a maintainer for help. Do not delete unfamiliar files to clear a warning.
 
-Choose **Scan updated project** to review setup changes. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.
+If the automatic check fails, select **Retry scan**. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.
 
 This workflow supports standard public HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for private or SSH repositories, linked worktrees, custom Git configurations or conflicts.
 

@@ -109,7 +109,7 @@ fn inspect(path: &Path) -> Result<Value, String> {
         json!({"root":root,"slug":format!("{owner}/{name}"),"branch":branch,"head":head,"upstream":upstream}),
     )
 }
-fn clean(root: &Path) -> Result<(), String> {
+fn local_changes(root: &Path) -> Result<Vec<String>, String> {
     let flags = git(root, &["ls-files", "-v", "-z"], FAILED)?;
     if flags
         .split('\0')
@@ -117,25 +117,26 @@ fn clean(root: &Path) -> Result<(), String> {
     {
         return Err("Git has hidden or unresolved files. Review them in your Git client.".into());
     }
-    if !git(
+    let status = git(
         root,
         &[
             "status",
             "--porcelain=v1",
             "-z",
+            "--no-renames",
             "--untracked-files=normal",
             "--ignore-submodules=none",
         ],
         FAILED,
-    )?
-    .is_empty()
-    {
-        return Err(CLEAN.into());
-    }
-    Ok(())
+    )?;
+    Ok(status
+        .split_terminator('\0')
+        .take(16)
+        .map(|line| line.chars().skip(3).take(512).collect())
+        .collect())
 }
 fn review(root: &Path, upstream: &str) -> Result<Value, String> {
-    clean(root)?;
+    let local = local_changes(root)?;
     let target = git(root, &["rev-parse", "--verify", upstream], FAILED)?;
     let counts = git(
         root,
@@ -154,7 +155,7 @@ fn review(root: &Path, upstream: &str) -> Result<Value, String> {
         (_, "0") => "ahead",
         _ => "diverged",
     };
-    let mut result = json!({"target":target,"status":status,"count":behind});
+    let mut result = json!({"target":target,"status":status,"count":behind,"local":local});
     if status == "available" {
         let range = format!("HEAD..{target}");
         let commits = git(
@@ -186,6 +187,9 @@ fn review(root: &Path, upstream: &str) -> Result<Value, String> {
 }
 fn apply(root: &Path, upstream: &str, expected: &Value) -> Result<(), String> {
     let fresh = review(root, upstream)?;
+    if !fresh["local"].as_array().unwrap().is_empty() {
+        return Err(CLEAN.into());
+    }
     if fresh["status"] != "available" || &fresh != expected {
         return Err(STALE.into());
     }
@@ -226,7 +230,6 @@ fn update(
         apply(root, upstream, &plan)?;
         return Ok(json!({"status":"updated"}));
     }
-    clean(root)?;
     let url = format!(
         "https://github.com/{}.git",
         info["slug"].as_str().ok_or(FAILED)?
@@ -315,13 +318,27 @@ mod tests {
         assert!(apply(p, UP, &plan).is_err());
         assert_eq!(fs::read_to_string(p.join("local.txt")).unwrap(), "keep");
         fs::write(p.join("notes"), "notes").unwrap();
-        assert!(clean(p).is_err());
+        assert!(!local_changes(p).unwrap().is_empty());
         fs::remove_file(p.join("notes")).unwrap();
         fs::write(p.join("file"), "mine").unwrap();
         assert!(apply(p, UP, &plan).is_err());
         run(p, &["add", "file"]);
-        assert!(clean(p).is_err());
+        assert!(!local_changes(p).unwrap().is_empty());
         assert_eq!(fs::read_to_string(p.join("file")).unwrap(), "mine");
+    }
+    #[test]
+    fn preview_with_local_work_never_authorizes_an_update() {
+        let d = fixture();
+        let p = d.path();
+        fs::write(p.join("file"), "my edits").unwrap();
+        run(p, &["add", "file"]);
+        fs::write(p.join("my notes.txt"), "notes").unwrap();
+        let preview = review(p, UP).unwrap();
+        assert_eq!(preview["status"], "available");
+        assert_eq!(preview["local"], json!(["file", "my notes.txt"]));
+        assert_eq!(apply(p, UP, &preview).unwrap_err(), CLEAN);
+        assert_eq!(fs::read_to_string(p.join("file")).unwrap(), "my edits");
+        assert_eq!(fs::read_to_string(p.join("my notes.txt")).unwrap(), "notes");
     }
     #[test]
     fn never_merges_diverged_or_local_history() {

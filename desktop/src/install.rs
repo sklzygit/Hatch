@@ -31,18 +31,52 @@ pub fn cancel_install() {
     STOP.store(true, Ordering::SeqCst);
 }
 
+fn regular_modules(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    path.join("node_modules").symlink_metadata().is_ok_and(|m| {
+        m.is_dir()
+            && m.file_attributes()
+                & windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT
+                == 0
+    })
+}
+
+pub fn setup_report(path: &Path) -> Result<serde_json::Value, String> {
+    let mut report = hatchdesk::scan(path)?;
+    let missing = crate::metadata::missing_packages(path);
+    if !missing.is_empty() {
+        let checks = report["checks"].as_array_mut().unwrap();
+        if let Some(packages) = checks.iter_mut().find(|c| c["name"] == "Project packages") {
+            packages["ok"] = false.into();
+            packages["detail"] = "Some required packages are missing.".into();
+        }
+        // Never use npm ci for repairs. It removes the existing dependency tree.
+        if regular_modules(path)
+            && ["npm", "Node.js"]
+                .iter()
+                .all(|name| checks.iter().any(|c| c["name"] == *name && c["ok"] == true))
+        {
+            report["packageInstall"] =
+                "npm install --ignore-scripts --no-audit --no-fund --progress=false --prefer-offline".into();
+        }
+    }
+    report["missingPackages"] = serde_json::json!(missing);
+    Ok(report)
+}
+
 fn check_project(path: &Path, preview: &str) -> Result<String, String> {
     if !path.is_absolute() || !path.join("package.json").is_file() {
         return Err("Choose a project with an absolute path and package.json.".into());
     }
-    let report = hatchdesk::scan(path)?;
+    let report = setup_report(path)?;
     if report["packageInstall"].as_str() != Some(preview)
         || !report["checks"]
             .as_array()
             .unwrap()
             .iter()
             .any(|c| c["name"] == "Node.js" && c["ok"] == true)
-        || path.join("node_modules").symlink_metadata().is_ok()
+        || (report["missingPackages"].as_array().unwrap().is_empty()
+            && !matches!(path.join("node_modules").symlink_metadata(), Err(e) if e.kind()==std::io::ErrorKind::NotFound))
     {
         return Err("Setup requirements changed. Rescan and review the install command.".into());
     }
@@ -278,6 +312,9 @@ pub async fn install(
         };
         let result = match runtime {
             None => run(&path, preview.as_deref().unwrap_or_default(), log),
+            Some(name) if name == "pip" => {
+                crate::python_packages::install(&path, preview.as_deref().unwrap_or_default(), log)
+            }
             Some(name) if name == "venv" => create_env(&path, log),
             Some(name) => hatchdesk::scan(&path)
                 .and_then(|report| runtime_command(&report, &name))
@@ -314,6 +351,17 @@ fn local_install_skips_scripts() {
     assert!(!lines.lock().unwrap().is_empty());
     assert!(dir.join("node_modules/local/package.json").is_file());
     assert!(check_project(&dir, &preview).is_err());
+    let local = dir.join("node_modules/local");
+    fs::rename(&local, dir.join("saved-local")).unwrap();
+    let repair = setup_report(&dir).unwrap();
+    assert_eq!(repair["missingPackages"][0], "local");
+    let cmd = repair["packageInstall"].as_str().unwrap();
+    assert!(cmd.starts_with("npm install --ignore-scripts"));
+    assert!(check_project(&dir, &preview).is_err());
+    assert!(check_project(&dir, "npm ci").is_err());
+    run(&dir, cmd, |_| {}).unwrap();
+    assert!(local.join("package.json").is_file());
+    assert!(check_project(&dir, cmd).is_err());
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
@@ -357,6 +405,22 @@ fn create_isolated_venv() {
     create_env(&dir, |line| println!("{line}")).unwrap();
     assert_eq!(hatchdesk::scan(&dir).unwrap()["pythonEnv"], true);
     assert!(create_env(&dir, |_| {}).is_err());
+    let file = dir.join("requirements.txt");
+    std::fs::write(&file, "pip>=1").unwrap();
+    let plan = crate::python_packages::describe(&dir);
+    let command = plan["command"].as_str().unwrap();
+    std::fs::write(&file, "different").unwrap();
+    assert!(crate::python_packages::install(&dir, command, |_| {})
+        .unwrap_err()
+        .contains("changed"));
+    std::fs::write(&file, "pip>=1").unwrap();
+    crate::python_packages::install(&dir, command, |line| println!("{line}")).unwrap();
+    std::fs::write(
+        dir.join(".venv/pyvenv.cfg"),
+        "include-system-site-packages = true",
+    )
+    .unwrap();
+    assert!(crate::python_packages::install(&dir, command, |_| {}).is_err());
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -414,4 +478,21 @@ fn corepack_yarn() {
         fs::remove_file(root.join(".pnp.cjs")).unwrap();
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[ignore = "downloads a prebuilt packaging wheel from PyPI"]
+fn python_wheel_install() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path();
+    std::fs::write(path.join("requirements.txt"), "packaging==25.0").unwrap();
+    create_env(path, |_| {}).unwrap();
+    let target = path.join(".venv/Lib/site-packages/packaging/__init__.py");
+    assert!(!target.exists());
+    let plan = crate::python_packages::describe(path);
+    crate::python_packages::install(path, plan["command"].as_str().unwrap(), |line| {
+        println!("{line}")
+    })
+    .unwrap();
+    assert!(target.is_file());
 }

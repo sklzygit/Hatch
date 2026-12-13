@@ -1,5 +1,52 @@
 ﻿import { repoSlug } from "./diagnostics.js";
 
+import { webCommand } from "./projects.js";
+
+function describeDownload(name, kind, ext) {
+  const cli = /(?:^|[-_.])(?:cli|commandline)(?:[-_.]|$)/i.test(name);
+  const portable = /portable/i.test(name);
+  const format = ext.toUpperCase();
+  if (cli)
+    return {
+      label: "Command-line tool (" + format + ")",
+      hint: "Designed for a terminal. It may have no app window.",
+    };
+  if (portable && ext === "zip")
+    return {
+      label: "Portable ZIP",
+      hint: "Extract the whole folder before opening the program.",
+    };
+  if (portable && ext === "exe")
+    return {
+      label: "Portable EXE",
+      hint: "This may unpack files into a folder instead of installing the app.",
+    };
+  if (ext === "exe" && /user[-_.]?setup/i.test(name))
+    return {
+      label: "Installer for your account",
+      hint: "This appears to install for your Windows account only.",
+    };
+  if (ext === "zip")
+    return {
+      label: kind,
+      hint: "Extract the ZIP first. Check the instructions for which file to open.",
+    };
+  if (kind === "Windows installer")
+    return {
+      label: "Installer (" + format + ")",
+      hint: "This opens a Windows setup wizard. Review its prompts before installing.",
+    };
+  if (ext === "exe")
+    return {
+      label: "Windows program (EXE)",
+      hint: "This file may open the app or start an installer.",
+    };
+  return {
+    label: kind,
+    hint: "Windows may need App Installer to open this package.",
+  };
+}
+
 // No arbitrary asset URLs. The desktop boundary independently builds this address.
 function assetFor(slug, tag, asset, arch) {
   const name = asset?.name;
@@ -62,12 +109,44 @@ function assetFor(slug, tag, asset, arch) {
   return {
     name,
     kind,
+    ...describeDownload(name, kind, ext),
     url,
     cpu,
     size: asset.size,
     digest: asset.digest ?? null,
     score,
   };
+}
+
+export function fileChoice(plan) {
+  const { state, files } = plan;
+  const first = files[0];
+  if (!first) return { initial: "" };
+  if (state === "match") return { initial: first.name };
+  if (files.length === 1)
+    return {
+      initial: first.name,
+      warning: !first.cpu
+        ? "The publisher didn't specify a processor in the filename. Check the requirements before downloading."
+        : !plan.arch
+          ? "Hatch couldn't identify your processor. Check that it supports " +
+            first.cpu +
+            " files."
+          : "Check the project's instructions before using this file.",
+    };
+  let warning = "Check the author's instructions before choosing a file.";
+  if (files.some((f) => /user[-_.]?setup/i.test(f.name)))
+    warning =
+      "For your own Windows account, look for the installer marked for your account.";
+  else if (
+    files.some((f) => f.kind === "Windows installer") &&
+    files.some((f) => f.kind === "ZIP archive")
+  )
+    warning =
+      "Choose an installer for guided setup or a ZIP to extract the files yourself.";
+  else if (files.some((f) => /(?:^|[-_.])cli[-_.]/i.test(f.name)))
+    warning = "Choose a command-line file only if you want to use a terminal.";
+  return { initial: "", warning };
 }
 
 export function releasePlan(slug, release, arch) {
@@ -102,7 +181,7 @@ export function releasePlan(slug, release, arch) {
         best.score !== files[1]?.score
       ? "match"
       : "review";
-  return { tag, files, state };
+  return { tag, files, state, arch };
 }
 
 // Use the introduction for type hints, not arbitrary examples later in the README.
@@ -159,6 +238,8 @@ export function setupEstimate(plan, guide, tools) {
       reason:
         "The release files do not point to one clear installer for this PC.",
     };
+  if (guide.reason)
+    return { label: "Source setup", reason: guide.reason, next: guide.next };
   if (guide.kind)
     return {
       label: "Follow the guide",
@@ -177,4 +258,133 @@ export function setupEstimate(plan, guide, tools) {
     reason:
       "Hatch could not identify a supported project in the main folder. Check the author's instructions before importing.",
   };
+}
+
+// Follow only an explicit workspace start script, never arbitrary script text.
+// Fetch at most one additional manifest and never run the commands here.
+export async function previewGuide(guide, files, plan, get) {
+  const fallback = projectGuide(guide, files, null);
+  if (
+    plan.files.length ||
+    plan.state === "offline" ||
+    !files.some((f) => f.name === "package.json")
+  )
+    return fallback;
+  async function manifest(path) {
+    try {
+      const data = await get("/contents/" + path);
+      if (
+        data.encoding !== "base64" ||
+        typeof data.content !== "string" ||
+        data.content.length >= 350000
+      )
+        return null;
+      return JSON.parse(
+        new TextDecoder().decode(
+          Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0)),
+        ),
+      );
+    } catch {
+      return null;
+    }
+  }
+  const pkg = await manifest("package.json");
+  const root = projectGuide(guide, files, pkg);
+  if (root.kind) return root;
+  for (const command of [pkg?.scripts?.dev, pkg?.scripts?.start]) {
+    if (typeof command !== "string") continue;
+    const match =
+      /^(?:pnpm (?:--dir|-C)|npm --prefix|yarn --cwd) ([a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}) (?:run )?(dev|start)$/.exec(
+        command.trim(),
+      );
+    if (!match) continue;
+    const [, folder, key] = match;
+    if (!files.some((f) => f.type === "dir" && f.name === folder)) continue;
+    const child = await manifest(folder + "/package.json");
+    const script = child?.scripts?.[key];
+    if (typeof script !== "string") return root;
+    const nested = projectGuide(guide, [], { scripts: { [key]: script } });
+    if (!nested.kind) return root;
+    return {
+      ...nested,
+      reason:
+        "The project starts " +
+        folder +
+        " from its main folder. " +
+        nested.reason,
+    };
+  }
+  return root;
+}
+
+export function terminalDownload(guide, file) {
+  return Boolean(
+    file &&
+    (guide?.kind?.startsWith("A command-line tool") ||
+      file.label?.startsWith("Command-line tool")),
+  );
+}
+
+export function projectGuide(guide, files, pkg) {
+  const names = new Set(files.map((f) => f.name));
+  const scripts = [
+    pkg?.scripts?.dev,
+    pkg?.scripts?.start,
+    pkg?.scripts?.desktop,
+    pkg?.scripts?.["electron:dev"],
+    pkg?.scripts?.["electron:start"],
+    pkg?.scripts?.["desktop:dev"],
+  ].filter((s) => typeof s === "string");
+  const has = (key) =>
+    typeof pkg?.dependencies?.[key] === "string" ||
+    typeof pkg?.devDependencies?.[key] === "string";
+  const hint = (kind, next, reason) => ({ ...guide, kind, next, reason });
+  if (
+    names.has("tauri.conf.json") ||
+    (names.has("src-tauri") &&
+      (has("@tauri-apps/cli") || names.has("package.json"))) ||
+    scripts.some((s) =>
+      /^(electron \.|electron-vite dev|electron-forge start|tauri dev)(?:\s|$)/i.test(
+        s.trim(),
+      ),
+    )
+  ) {
+    return hint(
+      "Likely a desktop app",
+      "Expect a separate window after setup. Building it may take a few minutes.",
+      "Hatch found a desktop launch command or Tauri project files.",
+    );
+  }
+  if (guide.kind) return guide;
+  if (names.has("streamlit_app.py") || names.has("manage.py"))
+    return hint(
+      "Likely a Python web app",
+      "Follow the project’s Python setup instructions, then open the local address in Processes.",
+      "Hatch will check the Python entry point after import.",
+    );
+  if (
+    typeof pkg?.bin === "string" ||
+    Object.values(pkg?.bin ?? {}).some((v) => typeof v === "string")
+  ) {
+    return hint(
+      "A command-line tool",
+      "Expect to use this in a terminal. Check the guide for the command.",
+      "The package lists a terminal command.",
+    );
+  }
+  if (!pkg?.private && pkg?.exports && (pkg.types || pkg.main || pkg.module)) {
+    return hint(
+      "Likely a developer library",
+      "Other projects use this code. It may have no app window to open.",
+      "The package exports code for other programs to import.",
+    );
+  }
+  if (scripts.some(webCommand)) {
+    return hint(
+      "Likely a web app",
+      "After setup, start the project and choose Open in browser in Processes.",
+      "A start command in package.json launches a local web server.",
+    );
+  }
+  return guide;
 }

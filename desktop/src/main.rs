@@ -2,10 +2,13 @@
 mod apps;
 mod discovery;
 mod downloads;
+mod environment;
 mod git_updates;
 mod github;
 mod install;
 mod links;
+mod metadata;
+mod python_packages;
 mod terminal;
 mod workspace;
 #[tauri::command]
@@ -20,7 +23,9 @@ async fn select_runtime(
 async fn scan(path: String) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = std::path::Path::new(&path);
-        let mut report = hatchdesk::scan(root)?;
+        let mut report = install::setup_report(root)?;
+        metadata::project(root, &mut report);
+        report["pythonPackages"] = python_packages::describe(root);
         report["runtimes"] = serde_json::Value::Array(hatchdesk::runtimes::options(
             root,
             report["checks"].as_array().unwrap(),
@@ -195,6 +200,9 @@ fn main() {
         .manage(downloads::Downloads::default())
         .manage(workspace::Workspace::default())
         .setup(|app| {
+            // Register once the primary instance owns this session.
+            // A registration error must not block normal folder imports.
+            tauri::Manager::manage(app, links::LinkStatus(links::ensure_links()));
             tray::setup(app)?;
             Ok(())
         })
@@ -204,7 +212,7 @@ fn main() {
             terminal::terminal_open,
             terminal::terminal_control,
             links::pending_repository,
-            links::link_setting,
+            links::link_status,
             github::clone_github,
             git_updates::project_update,
             workspace::start_project,
@@ -214,6 +222,7 @@ fn main() {
             workspace::control,
             workspace::open_local,
             discovery::find_projects,
+            environment::environment_settings,
             select_runtime,
             scan,
             choose,
@@ -222,6 +231,7 @@ fn main() {
             apps::removal::review_removal,
             apps::removal::installed_apps,
             apps::saved_apps,
+            apps::check_shortcuts,
             apps::find_apps,
             apps::pick_app,
             apps::edit_app,

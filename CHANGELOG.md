@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Follow **First run** after importing source code. Pause with **Finish later** and resume from the library.
+- Use **Hatch Doctor** to check project setup, review npm repairs and reconnect moved Windows programs.
+- Review Python packages from requirements.txt, create a project environment and launch supported Django and Streamlit apps.
+- Add missing settings through a masked form. Values are written in plain text to the project's .env file. Only share secrets with projects you trust.
+- Check projects and linked apps together in **Updates**. Preview incoming Git changes even with local edits. Applying an update still requires a clean fast-forward and approval.
+- See app icons, project details and recovery suggestions after failed launches. Open with Hatch links register automatically on Windows.
+
 ## 0.4.0
 
 - Preview GitHub releases, compare Windows downloads and see an initial setup estimate before cloning. Source-only projects can link directly to README setup instructions.

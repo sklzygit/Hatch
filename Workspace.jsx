@@ -1,5 +1,7 @@
 import {
   commandPreview,
+  preferredLaunch,
+  launchGuide,
   isDesktop,
   quickKey,
   fingerprint,
@@ -17,7 +19,13 @@ import {
   X,
   Pin,
 } from "lucide-react";
-import { cleanLine, localServer, projectLabel } from "./diagnostics.js";
+import {
+  cleanLine,
+  hint,
+  processRecovery,
+  localServer,
+  projectLabel,
+} from "./diagnostics.js";
 
 export function useRuns(showing) {
   const [items, set] = useState([]),
@@ -53,7 +61,14 @@ export function useRuns(showing) {
   }, [showing, id]);
   return { items, id, select, error };
 }
-export function Launch({ report, started, restart, autoClose }) {
+export function Launch({
+  report,
+  started,
+  restart,
+  autoClose,
+  trigger,
+  onRescan,
+}) {
   const dialog = useRef(null);
   const scripts = report.scripts || [report.launch].filter(Boolean);
   const [remember, trust] = useState(false);
@@ -61,7 +76,7 @@ export function Launch({ report, started, restart, autoClose }) {
   const [name, choose] = useState(""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
-  const script = scripts.find((s) => s.name === name) || scripts[0];
+  const script = preferredLaunch(scripts, name);
   useEffect(() => {
     if (autoClose) dialog.current?.showModal();
   }, []);
@@ -102,12 +117,10 @@ export function Launch({ report, started, restart, autoClose }) {
     <>
       {!autoClose && (
         <button
+          ref={trigger}
           className={restart ? "" : "primary run"}
           onClick={() => {
-            choose(
-              scripts.find((s) => isDesktop(s.name))?.name ||
-                localStorage.getItem(key),
-            );
+            choose(preferredLaunch(scripts, localStorage.getItem(key)).name);
             trust(false);
             fail("");
             dialog.current.showModal();
@@ -116,7 +129,7 @@ export function Launch({ report, started, restart, autoClose }) {
           {restart ? <RotateCw /> : <Play />}
           {restart
             ? "Restart"
-            : scripts.some((s) => isDesktop(s.name))
+            : scripts.length === 1 && isDesktop(script.name)
               ? "Open desktop app"
               : "Review launch"}
         </button>
@@ -138,30 +151,27 @@ export function Launch({ report, started, restart, autoClose }) {
             {report.config.description}
           </p>
         )}
-        {isDesktop(script.name) && (
-          <p>
-            Hatch will build and open a Windows app. The first build can take
-            several minutes. A local web address may appear while it starts.
-            Leave Hatch open.
-          </p>
+        {scripts.length > 1 && (
+          <div className="scripts">
+            {scripts.map((s) => (
+              <button
+                key={s.name}
+                disabled={busy}
+                aria-pressed={s.name === script.name}
+                onClick={() => {
+                  if (s.name !== script.name) {
+                    trust(false);
+                    fail("");
+                  }
+                  choose(s.name);
+                }}
+              >
+                {launchGuide(s).label}
+              </button>
+            ))}
+          </div>
         )}
-        <div className="scripts">
-          {scripts.map((s) => (
-            <button
-              key={s.name}
-              disabled={busy}
-              aria-pressed={s.name === script.name}
-              onClick={() => choose(s.name)}
-            >
-              {isDesktop(s.name)
-                ? "Desktop app"
-                : scripts.some((t) => isDesktop(t.name)) &&
-                    ["dev", "preview"].includes(s.name)
-                  ? "Web preview (" + s.name + ")"
-                  : s.name}
-            </button>
-          ))}
-        </div>
+        <p aria-live="polite">{launchGuide(script).hint}</p>
         <pre>{commandPreview(script)}</pre>
         {!restart && (
           <label className="rememberLaunch">
@@ -180,12 +190,35 @@ export function Launch({ report, started, restart, autoClose }) {
           download dependencies. Output stays in Hatch and child processes stop
           when you quit.
         </p>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <>
+            <Troubleshooting key={error} stage="Process" lines={[error]} />
+            <details>
+              <summary>Launch error</summary>
+              <pre>{error}</pre>
+            </details>
+          </>
+        )}
         <div className="choices">
           <button disabled={busy} onClick={() => dialog.current.close()}>
             Cancel
           </button>
-          <button disabled={busy} className="primary" onClick={run}>
+          {error && onRescan && (
+            <button
+              disabled={busy}
+              onClick={() => {
+                dialog.current.close();
+                onRescan(report.path);
+              }}
+            >
+              Rescan project
+            </button>
+          )}
+          <button
+            disabled={busy || (error && hint([error])?.recovery === "rescan")}
+            className="primary"
+            onClick={run}
+          >
             {busy
               ? "Checking…"
               : restart
@@ -197,13 +230,14 @@ export function Launch({ report, started, restart, autoClose }) {
     </>
   );
 }
-export function Running({ runs, open, started }) {
+export function Running({ runs, open, started, recover, busy }) {
   const { items, id, select } = runs;
   const [error, fail] = useState(""),
     [follow, scroll] = useState(true);
   const box = useRef(null);
   const item = items.find((x) => x.id === id) || items[0];
   const lines = (item?.lines || []).map(cleanLine);
+  const recovery = processRecovery(item);
   const server = localServer(lines),
     active = item?.status === "Running";
   useEffect(() => {
@@ -288,6 +322,7 @@ export function Running({ runs, open, started }) {
                   }}
                   started={started}
                   restart={item}
+                  onRescan={(path) => open(path, true, false, null, true)}
                 />
                 <button onClick={() => action(active ? "stop" : "clear")}>
                   {active ? <Square /> : <X />}
@@ -310,14 +345,29 @@ export function Running({ runs, open, started }) {
                 Open in browser
               </button>
             )}
-            <Troubleshooting
-              key={item.id + ":" + item.pid}
-              stage="Process"
-              lines={lines}
-              failed={
-                item.status.startsWith("Exited ") && item.status !== "Exited 0"
-              }
-            />
+            {active && (
+              <Troubleshooting
+                key={"live:" + item.id + ":" + item.pid}
+                stage="Process"
+                lines={lines}
+                failed={false}
+              />
+            )}
+            {recovery && (
+              <Troubleshooting
+                key={item.id + ":" + item.pid}
+                stage="Process"
+                lines={lines}
+                tip={recovery.tip}
+              >
+                <button
+                  disabled={busy}
+                  onClick={() => recover(item.path, recovery.area)}
+                >
+                  {recovery.label}
+                </button>
+              </Troubleshooting>
+            )}
             <details className="runDetails" key={item.pid}>
               <summary>Performance and logs</summary>
               <small>{item.path}</small>{" "}

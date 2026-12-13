@@ -11,14 +11,64 @@ export function localServer(lines) {
   }
   return null;
 }
-export const hatchVersion = "0.4.0";
+export const hatchVersion = "0.5.0";
 
 // Specific causes come before generic symptoms. Only fixed labels go into reports.
 const rules = [
   [
+    /project requirements or script changed|setup requirements changed|launcher changed|python (?:environment|entry point|requirements) changed|version differs from the scan/i,
+    "The project changed since the last check",
+    "Rescan the project and review its current commands before continuing.",
+    "rescan",
+  ],
+  [
     /Operation cancelled/i,
     "Setup was cancelled",
     "Check the folder for partial changes before retrying. For a cancelled clone, choose a new destination if the old folder still exists.",
+  ],
+  [
+    /Operation timed out\./i,
+    "The operation took too long",
+    "Check for a Windows prompt or a download still in progress. Review any partial changes before trying again.",
+    "retry",
+  ],
+  [
+    /No matching distribution found for|Could not find a version that satisfies the requirement/i,
+    "No compatible Python download was found",
+    "Hatch only installs prebuilt packages. Check the project's Python version and Windows support. If a package must be built from source, follow the project's instructions.",
+  ],
+  [
+    /ResolutionImpossible|conflicting dependencies|Python dependency check exited/i,
+    "Python packages may need different versions",
+    "Installation may have changed some packages. Review the conflicts in the output and compare requirements.txt with the project's setup instructions before trying again.",
+  ],
+  [
+    /No module named [\x27"]?pip(?:[\x27"\s]|$)/i,
+    "Python could not find pip",
+    "The Python environment needs pip to install packages. Check the project's environment instructions before trying again.",
+    "rescan",
+    "python",
+  ],
+  [
+    /ModuleNotFoundError|No module named |ImportError: cannot import name/i,
+    "Python could not load a module",
+    "Check the project's Python environment and declared packages. A missing import may also be a project file or a version mismatch.",
+    "rescan",
+    "python",
+  ],
+  [
+    /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|Cannot find (module|package)/i,
+    "A required file or package is missing",
+    "Check the project for missing packages. If the scan finds none, the project may need a build step or a missing source file.",
+    "rescan",
+    "packages",
+  ],
+  [
+    /(?:missing|required|undefined|not set) (?:environment variable|env var)|environment variable .{1,100}(?:not found|missing|not set|is required)|ImproperlyConfigured:.*SECRET_KEY/i,
+    "The project needs a setting",
+    "Check the project's setup guide and .env.example for required settings. Keep keys and passwords private.",
+    "rescan",
+    "settings",
   ],
   [
     /cannot find (?:any )?python|could not find (?:any )?python|gyp ERR! find Python/i,
@@ -41,7 +91,7 @@ const rules = [
     "Check the versions in the README and use the project's preferred package manager. Ask the maintainer about the conflicting packages before forcing an install.",
   ],
   [
-    /EADDRINUSE|address already in use/i,
+    /EADDRINUSE|address already in use|port (?:\d+ )?is already in use|WinError 10048/i,
     "Another app is using this port",
     "Check Processes for another copy of this project. Stop it if you started it, or use a different port as described in the README.",
   ],
@@ -54,6 +104,7 @@ const rules = [
     /EBUSY|being used by another process|sharing violation/i,
     "A file may still be open",
     "Stop other copies of this project and close editors using the file. Retry once the file is free.",
+    "retry",
   ],
   [
     /EACCES|EPERM|permission denied|access is denied|os error 5\b|WinError 5\b/i,
@@ -69,21 +120,21 @@ const rules = [
     /ENOTFOUND|EAI_AGAIN|could not resolve host|ECONNRESET|ETIMEDOUT|network request failed/i,
     "A network request failed",
     "Check your connection and whether the site shown in the output is reachable. If a proxy is required, check its settings before retrying.",
+    "retry",
   ],
   [
-    /MODULE_NOT_FOUND|Cannot find (module|package)|ModuleNotFoundError/i,
-    "A required file or package is missing",
-    "Check the name in the output against the README and package list. Rescan the folder. An existing packages folder can still be incomplete.",
-  ],
-  [
-    /EBADENGINE|unsupported engine/i,
+    /EBADENGINE|unsupported engine|requires Node\.js version|requires Python (?:version )?\d/i,
     "The installed runtime may be incompatible",
     "Compare the required version in the project with the version in Overview. Restart Hatch after switching versions.",
+    "rescan",
+    "runtime",
   ],
   [
     /is not recognized as an internal|command not found/i,
     "A command could not be found",
     "Check the tool and package names in the README. After installing a missing tool, restart Hatch and rescan.",
+    "rescan",
+    "runtime",
   ],
   [
     /Operation timed out/i,
@@ -94,7 +145,7 @@ const rules = [
 
 export function hint(lines) {
   const clean = lines.map(cleanLine);
-  for (const [pattern, title, message] of rules) {
+  for (const [pattern, title, message, recovery, area] of rules) {
     for (let i = clean.length - 1; i >= 0; i--) {
       const at = clean[i].search(pattern);
       if (at < 0) continue;
@@ -102,6 +153,8 @@ export function hint(lines) {
       return {
         title,
         message,
+        recovery,
+        area,
         evidence: (start ? "..." : "") + clean[i].slice(start, start + 180),
         line: i + 1,
       };
@@ -140,4 +193,21 @@ export function repoSlug(input) {
 }
 export function projectLabel(path) {
   return path.split(/[\\/]/).filter(Boolean).pop() || path;
+}
+
+export function processRecovery(item) {
+  if (!/^Exited (?!0$)-?\d+$/.test(item?.status) || !Array.isArray(item.lines))
+    return null;
+  const tip = hint(item.lines);
+  const labels = {
+    python: "Check Python setup",
+    packages: "Check project packages",
+    settings: "Check project settings",
+    runtime: "Check required tools",
+  };
+  return {
+    tip,
+    area: tip?.area || "general",
+    label: labels[tip?.area] || "Rescan project",
+  };
 }

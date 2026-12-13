@@ -2,6 +2,7 @@ mod config;
 pub mod desktop_app;
 mod pins;
 mod platforms;
+pub mod python_app;
 pub mod runtimes;
 pub use platforms::{preview_tools, project_kind};
 use serde_json::{json, Value};
@@ -53,6 +54,7 @@ fn version(root: &Path, tool: &str) -> Option<String> {
 }
 fn keys(input: &str) -> BTreeSet<&str> {
     input
+        .trim_start_matches('\u{feff}')
         .lines()
         .filter_map(|l| {
             l.trim()
@@ -61,6 +63,13 @@ fn keys(input: &str) -> BTreeSet<&str> {
                 .map(|(k, _)| k.trim())
         })
         .filter(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+        .collect()
+}
+
+pub fn missing_settings(example: &str, local: &str) -> Vec<String> {
+    keys(example)
+        .difference(&keys(local))
+        .map(|s| s.to_string())
         .collect()
 }
 
@@ -263,7 +272,7 @@ pub fn scan(path: &Path) -> Result<Value, String> {
         || has("desktop/tauri.conf.json");
     let rust = has("Cargo.toml") || tauri || has("src-tauri/Cargo.toml");
     let python =
-        has("pyproject.toml") || has("requirements.txt") || has("main.py") || has("app.py");
+        has("pyproject.toml") || has("requirements.txt") || python_app::FILES.into_iter().any(has);
     let go = has("go.mod");
     let extra = platforms::extra_tools(path);
     let primary = node || rust || python || go;
@@ -493,11 +502,23 @@ pub fn scan(path: &Path) -> Result<Value, String> {
         } else {
             "python"
         };
-        for file in ["main.py", "app.py"] {
-            if has(file) {
-                scripts.push(json!({"name":file,"body":format!("{interpreter} -u {file}")}));
+        let mut targets = Vec::new();
+        for file in python_app::FILES {
+            if let Some(args) = python_app::arguments(path, file) {
+                let framework = python_app::framework(&args);
+                if let Some(label) = framework {
+                    if !tags.contains(&label) {
+                        tags.push(label);
+                    }
+                }
+                targets.push((
+                    framework.is_none(),
+                    json!({"name":file,"body":format!("{interpreter} {}",args.join(" "))}),
+                ));
             }
         }
+        targets.sort_by_key(|(plain, _)| *plain);
+        scripts.extend(targets.into_iter().map(|(_, target)| target));
     }
     if rust && has("Cargo.toml") && has("src/main.rs") {
         scripts.push(json!({"name":"Rust","body":"cargo run"}));
@@ -520,6 +541,7 @@ pub fn scan(path: &Path) -> Result<Value, String> {
     if tauri {
         tags.push("Tauri")
     }
+    let mut missing_settings_names = Vec::new();
     if has(".env.example") {
         let example = read(".env.example")?;
         let local = if has(".env") {
@@ -527,11 +549,8 @@ pub fn scan(path: &Path) -> Result<Value, String> {
         } else {
             String::new()
         };
-        let missing = keys(&example)
-            .difference(&keys(&local))
-            .copied()
-            .collect::<Vec<_>>()
-            .join(", ");
+        missing_settings_names = missing_settings(&example, &local);
+        let missing = missing_settings_names.join(", ");
         check(
             "Environment",
             ".env".into(),
@@ -556,7 +575,7 @@ pub fn scan(path: &Path) -> Result<Value, String> {
             .into_owned()
     });
     Ok(
-        json!({"config":config,"suggestions":suggestions,"packageInstall":package_install,"pythonEnv":if python{Some(path.join(".venv/Scripts/python.exe").is_file())}else{None},"scripts":scripts,"launch":scripts.first(),"path":path,"name":display,"tags":tags,"checks":checks,"steps":steps}),
+        json!({"missingSettings":missing_settings_names,"config":config,"suggestions":suggestions,"packageInstall":package_install,"pythonEnv":if python{Some(path.join(".venv/Scripts/python.exe").is_file())}else{None},"scripts":scripts,"launch":scripts.first(),"path":path,"name":display,"tags":tags,"checks":checks,"steps":steps}),
     )
 }
 #[test]

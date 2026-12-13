@@ -1134,10 +1134,7 @@ aside :focus-visible,
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.cardLaunch {
-  justify-content: center;
-  margin-top: 12px;
-}
+
 .updates {
   margin: 0 0 12px auto;
   width: fit-content;
@@ -1489,3 +1486,151 @@ aside strong {
 .dark .estimate {
   color: #ffab83;
 }
+
+.libraryControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+.libraryControls .find {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+}
+.libraryControls select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #8885;
+  border-radius: 10px;
+  padding: 10px;
+  max-width: 100%;
+}
+.dark .libraryControls select {
+  color-scheme: dark;
+}
+.project .projectName {
+  font: inherit;
+  letter-spacing: inherit;
+  display: block;
+  padding: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.projectName:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.result {
+  flex-wrap: wrap;
+}
+.liveStatus:before,
+.liveDot {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 7px;
+}
+.liveDot {
+  margin-left: auto;
+  color: #74deaf;
+  flex: none;
+}
+.favourites {
+  flex: none;
+  margin: 20px 0 10px;
+}
+.favourites label {
+  display: block;
+  margin-top: 0;
+}
+.favourites button {
+  width: 100%;
+}
+.favourites svg {
+  color: #ff814c;
+}
+@container (max-width:760px) {
+  aside .favourites {
+    display: none;
+  }
+}
+
+.appIcon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  margin-right: auto;
+}
+.projectDescription {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  margin: 5px 0;
+  opacity: 0.82;
+}
+.doctor .panel {
+  padding: 22px;
+  margin: 18px 0;
+}
+.doctorTools,
+.doctor h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.doctorTools select {
+  min-width: 0;
+  flex: 1 1 210px;
+  padding: 12px;
+  border: 1px solid #8886;
+  background: transparent;
+  color: inherit;
+  border-radius: 9px;
+  font: inherit;
+}
+.dark .doctorTools select {
+  color-scheme: dark;
+}
+.doctor .location {
+  display: block;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.doctor .panel h2 {
+  margin: 0 0 16px;
+}
+.doctor details {
+  margin-bottom: 16px;
+}
+
+.updateRow {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:15px 0;border-top:1px solid #8883;overflow-wrap:anywhere}
+.updateRow > div {min-width:0}
+.updateRow small {display:block;margin-top:4px}
+.updateRow .appUpdates,.updateRow .projectCheck {margin:0}
+.updateRow .appUpdates > small {display:none}
+.updateRow .appUpdates > button {margin:0}
+.updateRow > button,.updateRow .appUpdates > button {font-size:14px;background:#8881}
+
+.envDialog {max-height:88vh;overflow:auto;overflow-wrap:anywhere}
+.envDialog label {display:grid;gap:6px;margin:18px 0;font-size:14px}
+.envDialog input {width:100%;min-width:0;padding:12px;background:#8881;border:1px solid #8887;border-radius:8px;color:inherit;font:inherit}
+.envDialog .choices {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.envDialog [role="alert"] {border-left:3px solid #ff743d;padding-left:12px}
+.envDialog form[hidden]{display:none}
+
+.firstRunSteps {list-style:none;display:flex;gap:8px;padding:0;margin:0 0 22px}
+.firstRunSteps li {flex:1;padding-top:9px;border-top:4px solid #8884;font-size:14px;font-weight:600;color:inherit}
+.firstRunSteps li.done {border-color:#39ac88}
+.firstRunSteps li[aria-current] {border-color:#ff743d}
+.firstRunSteps svg {height:15px;width:15px;vertical-align:middle;margin-right:5px}
+.firstRunFooter {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #8883;margin-top:20px;padding-top:10px}
+.firstRunFooter button {font-size:14px}
