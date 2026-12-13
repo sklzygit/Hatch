@@ -184,3 +184,15 @@ ${shared("header").replace('aria-current="page" ', "").replace('href="docs.html"
 <button hidden id="browse" aria-controls="topics" aria-expanded="false">Browse topics ↓</button><div id="topics">${nav}</div><div role="status"></div></aside>
 <article>${body}</article><aside id="outline"></aside></main>${shared("footer")}</body></html>\n`,
 );
+
+const privacy = read("extension.md").split("## Privacy and removal\n")[1];
+writeFileSync(
+  "docs/privacy.html",
+  `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open with Hatch — Extension privacy policy</title>
+<link rel="canonical" href="https://openhatch.app/privacy.html"><link rel="icon" href="symbol.svg"><link rel="stylesheet" href="site-nav.css">
+</head><body class="handoff">${shared("header").replace('aria-current="page" ', "")}
+<main>${marked.parse(privacy.replace("### Open with Hatch", "# Open with Hatch"))}</main>
+${shared("footer")}</body></html>\n`,
+);
