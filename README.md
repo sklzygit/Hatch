@@ -95,6 +95,8 @@ Run `npm run dev` for the browser-only design preview. Local scans require the d
 
 ## Contribute
 
+[Report a bug](https://github.com/sklzygit/Hatch/issues/new?template=bug.yml) | [Suggest a feature](https://github.com/sklzygit/Hatch/issues/new?template=feature.yml)
+
 Start with the [contributor guide](CONTRIBUTING.md). Please report suspected security issues [privately](SECURITY.md).
 
 Hatch is available under the [MIT license](LICENSE). [Third-party packages](docs/third-party.txt) retain their own licenses. Hatch is independent of GitHub and the Python Packaging Authority.

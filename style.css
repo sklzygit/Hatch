@@ -111,8 +111,12 @@ b {
   padding: 2px 6px;
   border-radius: 5px;
 }
-footer {
+.feedback {
   margin-top: auto;
+  font-size: 13px;
+}
+footer {
+  margin-top: 0;
   padding: 22px 8px 0;
   font-size: 12px;
 }
@@ -511,9 +515,8 @@ article button {
 .stack {
   object-fit: contain;
   right: 3%;
-  height: 112%;
+  height: 92%;
   top: 4%;
-  transform: rotate(-7deg);
 }
 aside strong {
   margin-bottom: 25px;

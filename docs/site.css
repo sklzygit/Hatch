@@ -148,7 +148,6 @@ p {
 }
 .art img {
   width: 92%;
-  transform: rotate(-7deg);
   filter: drop-shadow(0 13px 0 #64220d27);
 }
 #demo,
@@ -336,4 +335,12 @@ footer {
   footer {
     gap: 12px;
   }
+}
+
+#feedback {
+  max-width: 850px;
+  padding: 0 0 70px;
+}
+#feedback p {
+  max-width: 640px;
 }

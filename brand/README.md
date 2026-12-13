@@ -32,3 +32,7 @@ Use Geist for headings and interface copy, and Geist Mono for commands and techn
 **Tagline**  From clone to first run.
 
 Hatch is the product name. Use `hatchdesk` when referring to the command-line executable.
+
+## Regenerating assets
+
+Edit the hatchling in `brand/symbol.svg`. The three sound marks point out from the open beak. Keep their angle relative to the beak fixed. Change the lettering in `brand/wordmark-on-light.svg`. Run `npm run brand` on Windows to update the desktop icons, lockups, banner and website assets. Use `npm test` to detect inconsistent exports.

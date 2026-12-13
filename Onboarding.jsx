@@ -1,7 +1,7 @@
 ﻿import React, { useRef, useState } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowRight, FolderOpen, GitBranch, Play } from "lucide-react";
-import mascot from "./brand/mascot.png";
+import mascot from "./brand/symbol.svg";
 
 export function Clone({ dialog, finish }) {
   const [url, type] = useState(""),

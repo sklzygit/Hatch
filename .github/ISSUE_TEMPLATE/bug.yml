@@ -1,0 +1,39 @@
+﻿name: Bug report
+description: Report something that did not work as expected
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Leave out names, private paths, tokens, and unedited logs. [Report security issues privately](https://github.com/sklzygit/Hatch/security/advisories/new)."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did the problem happen?
+      options:
+        - Installation or startup
+        - Clone or open a repository
+        - Environment scan or CLI
+        - Setup plan or runtime installation
+        - Project launch
+        - Library or interface
+        - Website or documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hatch and Windows versions
+      placeholder: "For example, Hatch 0.3.1 on Windows 11"
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Use a public example or a small fictional project.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

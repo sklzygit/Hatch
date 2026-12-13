@@ -1,0 +1,23 @@
+﻿name: Suggest a feature
+description: Share an idea or tell us what slowed you down
+body:
+  - type: markdown
+    attributes:
+      value: "Please keep private repository names, personal paths and credentials out of public feedback."
+  - type: textarea
+    id: goal
+    attributes:
+      label: What were you trying to do?
+      description: Tell us about the project type, tool or workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Where did you get stuck or lose time?
+  - type: textarea
+    id: idea
+    attributes:
+      label: What change would help?
+    validations:
+      required: true

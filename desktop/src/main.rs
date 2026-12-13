@@ -16,6 +16,16 @@ async fn choose() -> Result<String, String> {
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().into())
 }
+#[tauri::command]
+fn open_feedback() -> Result<(), String> {
+    let windows = std::env::var_os("SystemRoot").ok_or("Windows folder unavailable")?;
+    std::process::Command::new(std::path::PathBuf::from(windows).join("explorer.exe"))
+        .arg("https://github.com/sklzygit/Hatch/issues/new/choose")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -23,6 +33,7 @@ fn main() {
             github::start_project,
             scan,
             choose,
+            open_feedback,
             install::install,
             install::cancel_install
         ])

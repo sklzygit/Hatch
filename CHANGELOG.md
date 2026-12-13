@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 0.3.1
+
+- Corrected the three chirp marks and aligned the hatchling across the Windows icons, dashboard, website and brand kit.
+- Added an export check to catch inconsistent logo variants.
+- Added a feedback shortcut and guided GitHub forms for bug reports and feature requests. Hatch sends no project data with the link.
+
 ## 0.3.0
 
 First public Windows x64 release.

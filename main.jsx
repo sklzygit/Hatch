@@ -2,6 +2,7 @@
 import { createRoot } from "react-dom/client";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  MessageSquare,
   GitBranch,
   Moon,
   Sun,
@@ -26,7 +27,7 @@ import "./style.css";
 import Library from "./Library";
 import { record, loadProjects } from "./projects";
 import logo from "./brand/hatch-on-dark.svg";
-import mascot from "./brand/mascot.png";
+import mascot from "./brand/symbol.svg";
 import { Clone, Launch } from "./Onboarding";
 const demo = {
   name: "Orbit Studio",
@@ -345,9 +346,33 @@ function App() {
           <Box />
           Sample project
         </button>
+        <button
+          className="feedback"
+          title="Open GitHub feedback forms in your browser"
+          onClick={async () => {
+            if (!isTauri()) {
+              window.open(
+                "https://github.com/sklzygit/Hatch/issues/new/choose",
+                "_blank",
+                "noopener,noreferrer",
+              );
+              return;
+            }
+            try {
+              await invoke("open_feedback");
+            } catch {
+              alert(
+                "Visit github.com/sklzygit/Hatch/issues/new/choose to leave feedback.",
+              );
+            }
+          }}
+        >
+          <MessageSquare />
+          Give feedback
+        </button>
         <footer>
           <ShieldCheck />
-          Local scans <small>v0.3.0</small>
+          Local scans <small>v0.3.1</small>
         </footer>
       </aside>
       <main className={dark ? "dark" : ""}>

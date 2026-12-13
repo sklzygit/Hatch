@@ -1,0 +1,8 @@
+﻿blank_issues_enabled: false
+contact_links:
+  - name: Report a security concern privately
+    url: https://github.com/sklzygit/Hatch/security/advisories/new
+    about: Keep sensitive reports out of public issues.
+  - name: Check the setup guide
+    url: https://github.com/sklzygit/Hatch/blob/main/docs/guide.md
+    about: Troubleshoot downloads, scans and installation.
