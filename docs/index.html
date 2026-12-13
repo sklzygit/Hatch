@@ -15,7 +15,7 @@
     />
     <link rel="canonical" href="https://openhatch.app/" />
     <link rel="icon" href="symbol.svg" />
-    <link rel="stylesheet" href="hatch-site.css" />
+    <link rel="stylesheet" href="retro.css" />
   </head>
   <body>
     <header>
@@ -23,19 +23,20 @@
         ><img src="symbol.svg" width="42" height="42" alt="" />Hatch</a
       >
       <nav>
-        <a class="wide" href="#demo">Demo</a><a href="docs.html">Docs</a
-        ><a class="wide" href="open.html">Open with Hatch</a
+        <a aria-current="page" href="./">Overview</a><a href="docs.html">Docs</a
         ><a class="git" href="https://github.com/sklzygit/Hatch">GitHub ↗</a>
       </nav>
+      <a class="download" href="docs.html#choose-a-download"
+        >↓ &nbsp; Download</a
+      >
     </header>
     <main>
       <section class="hero">
         <div>
-          <small>Free &amp; open source</small>
-          <h1>From GitHub<br />to your PC<span>.</span></h1>
+          <h1>Run projects<br />from GitHub<span>.</span></h1>
           <p>
-            Paste a project link. Hatch finds a Windows download or walks you
-            through running it from source.
+            Paste a link. Hatch finds a Windows download or guides you through
+            setup.
           </p>
           <div class="actions">
             <a
@@ -53,43 +54,23 @@
                 />
               </svg>
               Download for Windows</a
-            ><a href="#demo">▷ &nbsp;Watch demo</a>
+            ><a href="#demo">▶ &nbsp;Watch demo</a>
           </div>
           <div class="meta">
             Windows x64 &nbsp;·&nbsp; Unsigned installer &nbsp;·&nbsp;
             <a href="docs.html#choose-a-download">Other options</a>
           </div>
         </div>
-        <img
-          src="chirp.webp"
-          width="960"
-          height="960"
-          fetchpriority="high"
-          alt="Hatch’s chick perched on a Git keycap"
-        />
       </section>
       <section id="demo">
-        <div class="stage">
-          <div>
-            <small>Inside Hatch</small>
-            <h2>See your next step.</h2>
-            <p>
-              Try a practice project first. Preview each command and see what
-              changes before you run it.
-            </p>
-            <a href="docs.html#try-it-without-changing-a-project"
-              >Try the sample →</a
-            >
-          </div>
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="dashboard.png"
-            aria-label="Hatch sample setup walkthrough"
-            src="hatch-demo.webm"
-          ></video>
-        </div>
+        <video
+          controls
+          playsinline
+          preload="metadata"
+          poster="library.png"
+          aria-label="Hatch sample setup walkthrough"
+          src="hatch-demo.webm"
+        ></video>
         <details>
           <summary>Read the walkthrough</summary>
           <p>

@@ -4,11 +4,25 @@
 
 ## Choose a download
 
-- **Hatch-Setup-x64.exe** installs the Windows app for the current user. Setup may download WebView2. The executable is unsigned.
-- **Hatch-Portable-x64.zip** runs without the installer. Extract it first, then open Hatch.exe. WebView2 is required.
-- **hatchdesk.exe** is the standalone command-line scanner. Run it from PowerShell or place it on PATH.
+Choose how you want to run Hatch on Windows x64.
 
-Compare the SHA-256 value with the corresponding line of SHA256SUMS.txt in the same release. A matching checksum verifies the bytes against that release. It does not authenticate the publisher.
+### Windows installer
+
+Setup installs Hatch for your Windows account and can download WebView2. The installer is unsigned.
+
+[Download for Windows](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe)
+
+1. Download **Hatch-Setup-x64.exe**.
+2. Verify the download before running the installer.
+3. Follow the prompts, then open **Hatch** from the Start menu.
+
+### Portable version
+
+Extract [Hatch-Portable-x64.zip](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Portable-x64.zip) and open **Hatch.exe**. WebView2 is required.
+
+### Verify your download
+
+Open PowerShell in your downloads folder. Run the command below, changing the filename if you chose the portable version. Compare the SHA-256 value with the corresponding line of [SHA256SUMS.txt](https://github.com/sklzygit/Hatch/releases/latest/download/SHA256SUMS.txt) in the same release. A matching checksum verifies the bytes against that release. It does not authenticate the publisher.
 
 ```powershell
 Get-FileHash .\Hatch-Setup-x64.exe -Algorithm SHA256
@@ -53,6 +67,8 @@ Open **Processes** to inspect output, open a detected local server, stop a proje
 Drop a project folder on the window to scan it. **Check for downloads** sends the repository name to GitHub on request. For Python projects you can create a fresh .venv, then install dependencies manually.
 
 ## Command line
+
+Download [hatchdesk.exe](https://github.com/sklzygit/Hatch/releases/latest/download/hatchdesk.exe) to run the standalone scanner from PowerShell.
 
 ```powershell
 .\hatchdesk.exe setup C:\Projects\example
