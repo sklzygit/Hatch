@@ -1,0 +1,38 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hatch project preferences",
+  "type": "object",
+  "required": ["version", "launch"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "launch": {
+      "enum": [
+        "Desktop",
+        "tauri:dev",
+        "desktop:dev",
+        "Desktop (dev)",
+        "Desktop (start)",
+        "electron:dev",
+        "electron:start",
+        "dev",
+        "start",
+        "watch",
+        "preview",
+        "serve",
+        "app.py",
+        "main.py",
+        "Rust",
+        "Go"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+    }
+  }
+}

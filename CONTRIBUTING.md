@@ -29,7 +29,7 @@ Keep user confirmation separate from scanning. Test both successful and rejected
 
 ## Publishing a release
 
-Maintainers can run the Windows release workflow manually on main to test packaging without publishing. For a new release, update both Cargo manifests, Cargo.lock, the interface version and CHANGELOG.md. Review the sample screenshots and third-party notices, then push a matching v-prefixed version tag after checks pass.
+Maintainers can run the Windows release workflow manually on main to test packaging without publishing. For a new release, update both Cargo manifests, Cargo.lock, the interface version and CHANGELOG.md. Review the sample screenshots and third-party notices, then push a matching v-prefixed version tag after checks pass. To publish, manually run Windows release on that tag. Pushing a tag alone does not publish.
 
 The tag workflow packages Windows x64 on a fresh runner, prepares the CLI and desktop installer with `release.ps1`, and verifies their SHA-256 checksums in the publishing job. The publishing job alone has write access. Keep the asset names stable because the landing page links to the latest release.
 

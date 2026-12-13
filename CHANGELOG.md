@@ -1,4 +1,15 @@
-﻿# Changelog
+# Changelog
+
+## 0.4.0
+
+- Preview GitHub releases, compare Windows downloads and see an initial setup estimate before cloning. Source-only projects can link directly to README setup instructions.
+- Save a release file with progress and cancellation. Hatch checks the file size and compares SHA-256 when GitHub provides a digest.
+- Find and launch installed or portable apps, reconnect moved files, track GitHub releases and review possible matches in Windows Installed apps.
+- Review incoming Git commits and file changes. Project updates require approval and a clean fast-forward.
+- Open projects from Chromium browsers and VS Code using optional Windows links.
+- Follow guided setup for nested projects, Tauri and Electron apps. Review package installs and launch commands, or open an interactive terminal.
+- Manage running projects, launch groups and local browser links. Hide Hatch in the tray and review restarts from there.
+- Added a portable Windows ZIP, simplified navigation and improved keyboard and narrow-screen layouts.
 
 ## 0.3.2
 

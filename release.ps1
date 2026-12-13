@@ -16,3 +16,19 @@ $lines = foreach ($entry in $files.GetEnumerator()) {
     "$hash  $($entry.Key)"
 }
 Set-Content -Encoding ascii -Path target/publish/SHA256SUMS.txt -Value $lines
+$portable = 'target/portable'
+New-Item -ItemType Directory -Force $portable | Out-Null
+Copy-Item -LiteralPath target/release/hatchdesk-desktop.exe -Destination "$portable/Hatch.exe"
+$contents = @("$portable/Hatch.exe", "target/publish/hatchdesk.exe", "LICENSE", "README.md", "CHANGELOG.md", "docs/third-party.txt")
+$zip = 'Hatch-Portable-x64.zip'
+Compress-Archive -LiteralPath $contents -DestinationPath "target/publish/$zip" -Force
+$hash = (Get-FileHash -LiteralPath "target/publish/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+Add-Content -Encoding ascii -Path target/publish/SHA256SUMS.txt -Value "$hash  $zip"
+
+Compress-Archive -Path 'extension/*' -DestinationPath 'target/publish/Hatch-Chromium.zip' -Force
+Compress-Archive -Path 'brand/*' -DestinationPath 'target/publish/Hatch-Brand-Kit.zip' -Force
+Copy-Item -LiteralPath 'target/Hatch-VSCode.vsix' -Destination 'target/publish/Hatch-VSCode.vsix'
+foreach ($asset in 'Hatch-Chromium.zip','Hatch-Brand-Kit.zip','Hatch-VSCode.vsix') {
+    $hash = (Get-FileHash -LiteralPath "target/publish/$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
+    Add-Content -Encoding ascii -Path target/publish/SHA256SUMS.txt -Value "$hash  $asset"
+}

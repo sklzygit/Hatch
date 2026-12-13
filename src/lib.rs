@@ -1,7 +1,13 @@
+mod config;
+pub mod desktop_app;
+mod pins;
+mod platforms;
+pub mod runtimes;
+pub use platforms::{preview_tools, project_kind};
 use serde_json::{json, Value};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-fn version(tool: &str) -> Option<String> {
+fn version(root: &Path, tool: &str) -> Option<String> {
     #[cfg(windows)]
     let mut cmd = {
         use std::os::windows::process::CommandExt;
@@ -10,7 +16,11 @@ fn version(tool: &str) -> Option<String> {
             c.args(["/d", "/c", tool]);
             c
         } else {
-            Command::new(tool)
+            Command::new(
+                runtimes::selected(root, tool)
+                    .map(|d| d.join(format!("{tool}.exe")))
+                    .unwrap_or_else(|| tool.into()),
+            )
         };
         c.creation_flags(0x08000000);
         c
@@ -18,6 +28,9 @@ fn version(tool: &str) -> Option<String> {
     #[cfg(not(windows))]
     let mut cmd = Command::new(tool);
     let out = cmd
+        .env("PATH", runtimes::search(root))
+        .env("COREPACK_ENABLE_NETWORK", "0")
+        .env("COREPACK_ENABLE_AUTO_PIN", "0")
         .current_dir(std::env::temp_dir())
         .arg(if tool == "go" { "version" } else { "--version" })
         .output()
@@ -149,6 +162,77 @@ pub fn winget_args(id: &str) -> [&str; 8] {
         "--no-upgrade",
     ]
 }
+fn manager(path: &Path, pkg: &Value) -> Result<(&'static str, bool), &'static str> {
+    let mut selected = match pkg.get("packageManager") {
+        None => None,
+        Some(v) => Some(
+            match v.as_str().unwrap_or("").split('@').next().unwrap_or("") {
+                "npm" => "npm",
+                "pnpm" => "pnpm",
+                "yarn" => "yarn",
+                "bun" => "bun",
+                _ => {
+                    return Err("Unrecognized package manager. Check the README before installing.")
+                }
+            },
+        ),
+    };
+    let mut locked = false;
+    for (name, file) in [
+        ("npm", "package-lock.json"),
+        ("npm", "npm-shrinkwrap.json"),
+        ("pnpm", "pnpm-lock.yaml"),
+        ("yarn", "yarn.lock"),
+        ("bun", "bun.lock"),
+        ("bun", "bun.lockb"),
+    ] {
+        if path.join(file).is_file() {
+            if selected.is_some_and(|pm| pm != name) {
+                return Err("Package manager settings disagree with the lockfiles. Check the README before installing.");
+            }
+            selected = Some(name);
+            locked = true;
+        }
+    }
+    Ok((selected.unwrap_or("npm"), locked))
+}
+
+pub fn corepack(root: &Path) -> Option<std::path::PathBuf> {
+    std::env::split_paths(&runtimes::search(root))
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| {
+            if dir.ends_with(".bin") {
+                dir.join("../corepack/dist/corepack.js")
+            } else {
+                dir.join("node_modules/corepack/dist/corepack.js")
+            }
+        })
+        .find(|p| p.is_file())
+}
+fn exact_pin(pin: &str) -> bool {
+    pin.len() < 30
+        && pin.split('.').count() == 3
+        && pin
+            .split('.')
+            .all(|part| part.parse::<u32>().is_ok_and(|n| n.to_string() == part))
+}
+fn install_preview(pm: &str, locked: bool) -> String {
+    let mut command = match pm {
+        "npm" => format!(
+            "npm {} --ignore-scripts --no-audit --no-fund --progress=false",
+            if locked { "ci" } else { "install" }
+        ),
+        "pnpm" => "pnpm install --ignore-scripts --ignore-pnpmfile".into(),
+        "yarn" => "yarn install --ignore-scripts --non-interactive".into(),
+        "bun" => "bun install --ignore-scripts".into(),
+        _ => unreachable!(),
+    };
+    if locked && pm != "npm" {
+        command.push_str(" --frozen-lockfile");
+    }
+    command
+}
+
 pub fn scan(path: &Path) -> Result<Value, String> {
     if !path.is_dir() {
         return Err("Choose an existing folder.".into());
@@ -156,7 +240,9 @@ pub fn scan(path: &Path) -> Result<Value, String> {
     let has = |n: &str| path.join(n).is_file();
     let read = |n: &str| fs::read_to_string(path.join(n)).map_err(|e| format!("{n}: {e}"));
     let mut tags = vec![];
-    let mut launch = Value::Null;
+    let mut scripts = vec![];
+    let mut product = None;
+    let mut package_install = None;
     let mut checks = vec![];
     let mut steps = vec![];
     let mut check = |name: &str, detail: String, ok: bool, fix: &str, command: &str| {
@@ -170,16 +256,41 @@ pub fn scan(path: &Path) -> Result<Value, String> {
             }
         }
     };
-    let tool = |t: &str| version(t).unwrap_or_default();
+    let tool = |t: &str| version(path, t).unwrap_or_default();
     let node = has("package.json");
     let tauri = has("src-tauri/tauri.conf.json")
         || has("tauri.conf.json")
         || has("desktop/tauri.conf.json");
     let rust = has("Cargo.toml") || tauri || has("src-tauri/Cargo.toml");
-    let python = has("pyproject.toml") || has("requirements.txt");
+    let python =
+        has("pyproject.toml") || has("requirements.txt") || has("main.py") || has("app.py");
     let go = has("go.mod");
-    if !node && !rust && !python && !go {
-        return Err("Open the folder containing package.json, Cargo.toml, pyproject.toml, requirements.txt or go.mod.".into());
+    let extra = platforms::extra_tools(path);
+    let primary = node || rust || python || go;
+    if !primary && extra.is_empty() {
+        return Err("Open a folder with a supported project file. Check the README for the project location.".into());
+    }
+    let mut suggestions = vec![];
+    for (kind, name, found) in extra {
+        if !tags.contains(&kind) {
+            tags.push(kind)
+        }
+        let detail = if found {
+            "Tool or wrapper found"
+        } else {
+            "Tool not found"
+        };
+        if primary {
+            suggestions.push(json!({"name":name,"detail":detail,"ok":found}));
+        } else {
+            check(
+                name,
+                detail.into(),
+                found,
+                &format!("Check the README for {name} setup instructions"),
+                "",
+            );
+        }
     }
     if python {
         tags.push("Python");
@@ -193,7 +304,8 @@ pub fn scan(path: &Path) -> Result<Value, String> {
         } else {
             None
         };
-        let (detail, ok, fix) = assess("Python", tool("python"), req.as_deref());
+        let (detail, ok, fix) =
+            pins::assess_project(path, "Python", tool("python"), req.as_deref());
         check("Python", detail, ok, &fix, "");
     }
     if go {
@@ -219,47 +331,135 @@ pub fn scan(path: &Path) -> Result<Value, String> {
                 tags.push(label)
             }
         }
-        let (detail, ok, fix) = assess("Node.js", tool("node"), pkg["engines"]["node"].as_str());
+        let (detail, ok, fix) = pins::assess_project(
+            path,
+            "Node.js",
+            tool("node"),
+            pkg["engines"]["node"].as_str(),
+        );
         check("Node.js", detail, ok, &fix, "");
-        let pm = match pkg["packageManager"]
-            .as_str()
-            .and_then(|s| s.split('@').next())
-        {
-            Some("npm") => "npm",
-            Some("pnpm") => "pnpm",
-            Some("yarn") => "yarn",
-            Some("bun") => "bun",
-            _ if has("pnpm-lock.yaml") => "pnpm",
-            _ if has("yarn.lock") => "yarn",
-            _ if has("bun.lock") || has("bun.lockb") => "bun",
-            _ => "npm",
-        };
-        if pm == "npm" {
-            for key in ["dev", "start"] {
-                if let Some(body) = pkg["scripts"][key]
-                    .as_str()
-                    .filter(|s| !s.trim().is_empty())
-                {
-                    launch = json!({"name":key,"body":body});
-                    break;
+        match manager(path, &pkg) {
+            Err(reason) => check("Package manager", reason.into(), false, reason, ""),
+            Ok((pm, locked)) => {
+                if pm == "npm" {
+                    if let Some(app) = desktop_app::detect(path, &pkg) {
+                        if app["framework"] == "Electron" {
+                            tags.push("Electron");
+                        }
+                        product = app["product"].as_str().map(str::to_owned);
+                        scripts.push(app);
+                    }
+                    for key in ["dev", "start", "serve", "preview", "watch"] {
+                        if scripts.iter().any(|s| {
+                            s["name"]
+                                .as_str()
+                                .and_then(desktop_app::desktop_args)
+                                .is_some_and(|args| args[0] == key)
+                        }) {
+                            continue;
+                        }
+                        if let Some(body) = pkg["scripts"][key]
+                            .as_str()
+                            .filter(|s| !s.trim().is_empty())
+                        {
+                            scripts.push(json!({"name":key,"body":body}));
+                        }
+                    }
                 }
+                let spec = pkg["packageManager"].as_str().unwrap_or_default();
+                let version_pin = spec
+                    .split_once('@')
+                    .map(|(_, v)| v.split('+').next().unwrap_or(""))
+                    .unwrap_or("");
+                let modern = pm == "yarn"
+                    && version_pin
+                        .split('.')
+                        .next()
+                        .and_then(|major| major.parse::<u32>().ok())
+                        .is_some_and(|n| n >= 2);
+                let v = if modern { String::new() } else { tool(pm) };
+                let use_core = matches!(pm, "yarn" | "pnpm")
+                    && exact_pin(version_pin)
+                    && (modern || v != version_pin)
+                    && corepack(path).is_some();
+                let pnp = pm == "yarn" && (has(".pnp.cjs") || has(".pnp.js"));
+                if pnp {
+                    tags.push("Plug'n'Play");
+                }
+
+                let classic = pm != "yarn"
+                    || (!has(".yarnrc.yml")
+                        && !has(".pnp.cjs")
+                        && !fs::read_to_string(path.join("yarn.lock"))
+                            .is_ok_and(|s| s.contains("__metadata:"))
+                        && (v.is_empty() || v.starts_with("1.")));
+                let pin = pkg["packageManager"]
+                    .as_str()
+                    .and_then(|p| p.split_once('@'))
+                    .map(|(_, v)| v.split('+').next().unwrap_or(""));
+                let matches = pin.is_none_or(|p| p == v);
+                let ok = use_core || (!modern && classic && matches && !v.is_empty());
+                let detail = if use_core {
+                    format!("Corepack / {pm}@{version_pin}")
+                } else if modern || !classic {
+                    "Use Corepack and pin an exact Yarn version in package.json".into()
+                } else if !matches {
+                    format!("Needs {pm} {}", pin.unwrap())
+                } else {
+                    v
+                };
+                check(
+                    pm,
+                    detail,
+                    ok,
+                    &format!("Check {pm} and its version in the README"),
+                    "",
+                );
+                let standalone = pm == "npm"
+                    && pkg.get("workspaces").is_none()
+                    && [
+                        "dependencies",
+                        "devDependencies",
+                        "optionalDependencies",
+                        "peerDependencies",
+                    ]
+                    .iter()
+                    .all(|key| {
+                        pkg.get(key).is_none_or(|value| {
+                            value.as_object().is_some_and(serde_json::Map::is_empty)
+                        })
+                    });
+                let installed = standalone || pnp || path.join("node_modules").is_dir();
+                if ok && !installed {
+                    package_install = Some(if use_core {
+                        let flags = if modern {
+                            format!(
+                                "install --mode=skip-build{}",
+                                if locked { " --immutable" } else { "" }
+                            )
+                        } else {
+                            install_preview(pm, locked)[pm.len() + 1..].to_string()
+                        };
+                        format!("corepack {pm}@{version_pin} {flags}")
+                    } else {
+                        install_preview(pm, locked)
+                    });
+                }
+                check(
+                    "Project packages",
+                    if standalone {
+                        "No packages declared".into()
+                    } else if pnp {
+                        "Plug'n'Play".into()
+                    } else {
+                        "node_modules".into()
+                    },
+                    installed,
+                    "Install dependencies after reviewing project scripts",
+                    package_install.as_deref().unwrap_or(""),
+                );
             }
         }
-        let v = tool(pm);
-        check(
-            pm,
-            v.clone(),
-            !v.is_empty(),
-            &format!("Install {pm} and check your PATH"),
-            "",
-        );
-        check(
-            "Project packages",
-            "node_modules".into(),
-            path.join("node_modules").is_dir(),
-            "Install dependencies after reviewing project scripts",
-            &format!("{pm} install"),
-        );
     }
     if rust {
         tags.push("Rust");
@@ -273,7 +473,7 @@ pub fn scan(path: &Path) -> Result<Value, String> {
         } else {
             None
         };
-        let (detail, ok, fix) = assess("rustc", tool("rustc"), req.as_deref());
+        let (detail, ok, fix) = pins::assess_project(path, "rustc", tool("rustc"), req.as_deref());
         check("rustc", detail, ok, &fix, "");
         {
             let t = "cargo";
@@ -286,6 +486,36 @@ pub fn scan(path: &Path) -> Result<Value, String> {
                 "",
             )
         }
+    }
+    if python {
+        let interpreter = if has(".venv/Scripts/python.exe") {
+            ".venv/Scripts/python.exe"
+        } else {
+            "python"
+        };
+        for file in ["main.py", "app.py"] {
+            if has(file) {
+                scripts.push(json!({"name":file,"body":format!("{interpreter} -u {file}")}));
+            }
+        }
+    }
+    if rust && has("Cargo.toml") && has("src/main.rs") {
+        scripts.push(json!({"name":"Rust","body":"cargo run"}));
+    }
+    if go
+        && fs::read_dir(path).into_iter().flatten().flatten().any(|f| {
+            let name = f.file_name();
+            let name = name.to_string_lossy();
+            name.ends_with(".go")
+                && !name.ends_with("_test.go")
+                && f.file_type().is_ok_and(|t| t.is_file())
+                && read(&name).is_ok_and(|s| {
+                    s.lines()
+                        .any(|l| l.split("//").next().unwrap_or("").trim() == "package main")
+                })
+        })
+    {
+        scripts.push(json!({"name":"Go","body":"go run ."}));
     }
     if tauri {
         tags.push("Tauri")
@@ -310,8 +540,23 @@ pub fn scan(path: &Path) -> Result<Value, String> {
             "",
         );
     }
+    let config = match config::apply(path, &mut scripts) {
+        Ok(value) => value,
+        Err(reason) => {
+            check("hatchdesk.toml", reason.clone(), false, &reason, "");
+            None
+        }
+    };
+    let display = product.unwrap_or_else(|| {
+        std::path::absolute(path)
+            .unwrap_or_else(|_| path.to_owned())
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    });
     Ok(
-        json!({"launch":launch,"path":path,"name":std::path::absolute(path).unwrap_or_else(|_|path.to_owned()).file_name().unwrap_or_default().to_string_lossy(),"tags":tags,"checks":checks,"steps":steps}),
+        json!({"config":config,"suggestions":suggestions,"packageInstall":package_install,"pythonEnv":if python{Some(path.join(".venv/Scripts/python.exe").is_file())}else{None},"scripts":scripts,"launch":scripts.first(),"path":path,"name":display,"tags":tags,"checks":checks,"steps":steps}),
     )
 }
 #[test]
@@ -398,4 +643,29 @@ fn runtime_candidates_are_fixed_and_never_replace_installed_tools() {
     }
     assert!(runtime_id("npm", "Missing").is_none());
     assert!(runtime_id("custom", "Missing").is_none());
+}
+
+#[test]
+fn conflicting_managers_require_review() {
+    let path = std::env::temp_dir().join(format!("hatch-pm-{}", std::process::id()));
+    fs::create_dir(&path).unwrap();
+    fs::write(path.join("pnpm-lock.yaml"), "").unwrap();
+    assert_eq!(manager(&path, &json!({})), Ok(("pnpm", true)));
+    assert!(manager(&path, &json!({"packageManager":"npm@10.0.0"})).is_err());
+    fs::write(path.join("yarn.lock"), "").unwrap();
+    assert!(manager(&path, &json!({})).is_err());
+    assert!(install_preview("npm", true).starts_with("npm ci "));
+    fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn go_only_offers_main_packages() {
+    let dir = std::env::temp_dir().join(format!("hatch-go-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("go.mod"), "module sample\ngo 1.20").unwrap();
+    fs::write(dir.join("service.go"), "package service").unwrap();
+    assert_eq!(scan(&dir).unwrap()["scripts"], json!([]));
+    fs::write(dir.join("service.go"), "package main\nfunc main(){}").unwrap();
+    assert_eq!(scan(&dir).unwrap()["scripts"][0]["body"], "go run .");
+    fs::remove_dir_all(dir).unwrap();
 }

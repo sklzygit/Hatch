@@ -31,6 +31,13 @@ fn main() {
                 c["detail"].as_str().unwrap()
             )
         }
+        for c in report["suggestions"].as_array().unwrap() {
+            println!(
+                "Optional  {}  {}",
+                c["name"].as_str().unwrap(),
+                c["detail"].as_str().unwrap()
+            );
+        }
         for s in steps {
             println!(
                 "> {}  {}",

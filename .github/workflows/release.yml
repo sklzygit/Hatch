@@ -1,7 +1,5 @@
 ﻿name: Windows release
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +18,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo test --workspace --locked
       - run: npm run package
+      - run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out ../target/Hatch-VSCode.vsix
+        working-directory: vscode
       - run: ./release.ps1
       - uses: actions/upload-artifact@v4
         with:
@@ -44,4 +44,4 @@ jobs:
         run: |
           cd release
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hatch $GITHUB_REF_NAME" --generate-notes --notes "Windows x64. The installer and CLI are unsigned. Verify downloads using SHA256SUMS.txt." Hatch-Setup-x64.exe hatchdesk.exe SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hatch $GITHUB_REF_NAME" --generate-notes --notes "Windows x64. The installer and CLI are unsigned. Verify downloads using SHA256SUMS.txt." Hatch-Setup-x64.exe Hatch-Portable-x64.zip hatchdesk.exe Hatch-Chromium.zip Hatch-VSCode.vsix Hatch-Brand-Kit.zip SHA256SUMS.txt

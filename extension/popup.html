@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Open with Hatch</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script defer src="repository.js"></script>
+    <script defer src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <img width="36" height="36" src="icons/48.png" alt="" /> Hatch
+    </header>
+    <main>
+      <h1 id="repo">Checking this tab…</h1>
+      <p id="help" role="status"></p>
+      <div id="actions" hidden>
+        <a id="launch">Open in Hatch</a>
+        <button id="copy">Copy URL</button>
+        <input id="url" readonly hidden aria-label="Repository URL" />
+      </div>
+    </main>
+    <footer>
+      In Hatch, choose <strong>Import from GitHub</strong> and enable
+      <strong>Open with Hatch links</strong>. You can also paste the URL there.
+    </footer>
+  </body>
+</html>

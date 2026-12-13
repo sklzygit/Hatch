@@ -1,0 +1,47 @@
+{
+  "name": "hatch-workspace",
+  "displayName": "Hatch for VS Code",
+  "description": "Open a local Windows workspace in Hatch or preview a public GitHub repository.",
+  "version": "0.1.0",
+  "publisher": "sklzygit",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sklzygit/Hatch.git"
+  },
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.cjs",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "hatch.folder",
+        "title": "Open Project Folder",
+        "category": "Hatch"
+      },
+      {
+        "command": "hatch.github",
+        "title": "Preview Public GitHub Repository",
+        "category": "Hatch"
+      },
+      {
+        "command": "hatch.choose",
+        "title": "Choose Desktop App",
+        "category": "Hatch"
+      }
+    ]
+  }
+}

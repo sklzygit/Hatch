@@ -4,24 +4,38 @@
 
 [![Windows checks](https://github.com/sklzygit/Hatch/actions/workflows/check.yml/badge.svg)](https://github.com/sklzygit/Hatch/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/sklzygit/Hatch?color=e65319)](https://github.com/sklzygit/Hatch/releases/latest) [![License](https://img.shields.io/badge/license-MIT-211f1d)](LICENSE)
 
-Clone a public GitHub repository, check your Windows development tools and review the steps to get a project running. Hatch combines a React desktop interface with a Rust scanner and standalone CLI.
+Hatch helps you get from a GitHub link to a running app on Windows. Paste a project link to look for a ready-made download, follow the author's setup guide, or open the source code and see what your PC needs.
 
-**[Download Hatch for Windows x64](https://github.com/sklzygit/Hatch/releases/latest)** | [Website and demo](https://sklzygit.github.io/Hatch/) | [Quick start](docs/guide.md)
+**[Download Hatch for Windows x64](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe)** | [Portable ZIP](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Portable-x64.zip) | [All downloads and checksums](https://github.com/sklzygit/Hatch/releases/latest)
 
-[Desktop setup](#run-the-desktop-app) | [CLI](#use-the-cli) | [Project library](#project-library) | [Brand kit](brand/README.md)
+Hatch requires Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. Builds are unsigned. See [how to check your download](docs/guide.md#choose-a-download).
+
+![Hatch welcome screen with GitHub import and local folder choices](preview.png)
+
+[Quick start](docs/guide.md) | [Watch the demo](https://sklzygit.github.io/Hatch/#demo) | [Build from source](#run-the-desktop-app) | [CLI](#use-the-cli) | [Brand kit](brand/README.md)
 
 ## Start with GitHub
 
-![Importing a public repository in Hatch](clone.png)
+1. Choose **Import from GitHub** and paste a public repository link.
+2. Select **Check for downloads**. Hatch checks the latest stable release and looks for setup instructions. Expand **Why this recommendation?** to see what it found.
+3. If you see a Windows download, review the publisher and file before saving. Hatch checks the size and compares SHA-256 when GitHub supplies a digest. You decide whether to run it.
+4. If the release only contains source files, follow the linked setup guide. To work with the code, install Git for Windows, choose a folder and select **Save and scan**. Review each setup step before starting the project.
 
-1. Install Git for Windows if needed. Select **Clone GitHub repo** and paste a public URL such as `https://github.com/expressjs/express`.
-2. Choose an existing parent folder. Check the new folder name and select **Clone and scan**. Hatch refuses existing destinations. A stopped clone can leave a partial folder.
-3. Review the setup plan. Each installation requires confirmation. For a monorepo, open the app subfolder if the root has no supported manifest.
-4. When all checks pass for an npm project, **Review launch** shows its `dev` script or falls back to `start`. Only run code you trust. The script runs in a separate terminal with your permissions. Stop it there with Ctrl+C.
+Hatch can help you find a desktop app inside a larger repository or open a web project in your browser. A passing scan cannot guarantee a project will work. Only run code you trust. Project commands run with your Windows permissions.
 
-Cloning uses HTTPS without saved credentials, submodules or project setup scripts. Private repos, SSH and branch-specific links are outside this release. Other package managers and language runtimes use manual launch steps.
+## Everyday use
 
-![Hatch in dark mode](dark.png)
+| What you want to do | Where to go |
+| --- | --- |
+| Launch a program you already installed | [Apps](docs/guide.md#save-a-windows-app) remembers installed and portable programs. |
+| Check for a newer version | [Link a GitHub repo](docs/guide.md#check-for-app-updates) to compare your recorded version with the latest stable release. |
+| Update a project | [Library](docs/guide.md#update-a-project-from-github) shows incoming commits and only applies a reviewed fast-forward to a clean checkout. |
+| Run several projects together | Expand **Launch groups** in Library to review and start a group of two to eight projects. |
+| Keep a project running | [Hide in tray](docs/guide.md#keep-projects-running-in-the-tray) keeps projects active. Quitting Hatch stops managed projects. Separately launched apps stay open. |
+
+![Hatch project library in dark mode with sample projects](library.png)
+
+Hatch saves your library and settings locally. Private repositories, SSH and branch-specific links are outside the GitHub import workflow. See [the guide](docs/guide.md) for supported tools and limitations.
 
 ## Run the desktop app
 
@@ -32,13 +46,11 @@ npm ci
 npm start
 ```
 
-Select **Open project** or paste the path to a folder containing package.json, Cargo.toml, pyproject.toml, requirements.txt or go.mod. The initial Orbit Studio workspace is illustrative. Hatch keeps your project library on this device. Use **Rescan** after making changes. Restart Hatch after changing PATH.
+Choose **Open a folder** or drag a project folder into Hatch. To explore without running a project, choose **Try a sample**.
 
 ## Project library
 
-After your first local scan, Hatch opens to the library on the next launch. Search by folder, project name or framework. Pin frequent projects to the top and select **Scan** to refresh a result. The dashboard shows the previous scan time and issue count until you scan again.
-
-![Dark project library with sample projects](library.png)
+Search by name, path or framework. Open a project to refresh the setup check. Pin frequent projects and expand their details to see the folder and tools.
 
 Hatch stores paths, names, framework tags, pin status, issue counts and scan times in local app storage. Removing a project clears its saved entry and leaves the folder intact. Use **Undo** before leaving the library to restore the last removed entry.
 
@@ -50,14 +62,26 @@ Hatch uses the WinGet community source with automatic upgrades disabled. Windows
 
 ## Install project dependencies
 
-Try **Sample project > Setup plan > Preview install** for a [simulated walkthrough](setup.png). The demo leaves your files alone.
+Try **Settings > Sample project > Setup plan > Preview install** for a [simulated walkthrough](setup.png). The demo leaves your files alone.
 
 For a trusted npm project without node_modules, open **Setup plan > Review npm install**. Check the folder and command before choosing **Install packages**. Hatch runs the npm bundled with Node.js, streams its output and rescans on success.
 
-- The installer uses `npm install --ignore-scripts --no-audit --no-fund --progress=false`. Skipped lifecycle scripts can leave packages needing extra setup.
+- Hatch uses npm ci for locked npm projects and npm install otherwise. Skipped lifecycle scripts can leave packages needing extra setup.
 - npm can contact registries and change project files. Review the manifest, lockfile and npm configuration first. Only run this on trusted projects.
 - **Stop install** requests cancellation. The installer also stops npm after five minutes. Partial changes are possible. Check the folder before retrying.
-- Other package managers remain manual. The package check looks for the node_modules directory and cannot verify its contents.
+- Hatch also supports standalone pnpm and Yarn Classic installed through npm, plus Bun. Existing lockfiles use frozen installs. For modern Yarn, use Corepack with an exact version in package.json. The package check detects node_modules or a Yarn Plug'n'Play map but cannot verify all installed files.
+
+## Finding the app
+
+Hatch looks for an application entry point and checks which folders belong to the same project. When one target is clear, it opens that folder for review. Use **Change folder** to override the choice. Multiple applications remain selectable. See the [import guide](docs/guide.md) for supported desktop scripts and web projects.
+
+Hatch supports optional one-click starts for previously approved commands. To open a workspace from VS Code, see [Hatch for VS Code](vscode/README.md).
+
+## Open with Hatch
+
+The [local browser extension](docs/extension.md) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
+
+Try the [link setup guide](docs/guide.md#open-with-hatch) and [badge generator](docs/open.html) locally. Link handling is opt-in for the current Windows account. Links only prefill the repository address. Hatch waits for you to approve downloads.
 
 ## Use the CLI
 
@@ -76,7 +100,7 @@ Exit code 0 means all detected checks passed, 1 means there are setup steps and 
 - The shared Rust library detects Node.js, React, Vite, Next.js, Python, Go, Rust and Tauri from files in the selected folder.
 - Hatch probes tool versions and looks for node_modules. It recognizes npm, pnpm, Yarn and Bun.
 - When .env.example exists, Hatch compares key names against .env. Reports omit values.
-- The CLI and Tauri app use the same report. React renders the checklist and suggested commands. The CLI is read-only. The desktop app can install npm dependencies after confirmation.
+- The CLI and Tauri app use the same report. React renders the checklist and suggested commands. The CLI is read-only. The desktop app can install dependencies with npm, pnpm, Yarn Classic or Bun after confirmation.
 
 ## Package for Windows x64
 
@@ -87,9 +111,11 @@ Run `npm run package` on Windows after installing the build prerequisites. The p
 
 Run `npm test` for library tests and `cargo test --workspace --locked` after `npm run build` for scanner and desktop tests.
 
-## Scope of 0.3
+## Scanner scope
 
-Hatch compares Node.js against `engines.node`, Python against `project.requires-python`, rustc against a direct `package.rust-version` and Go against the `go` directive. It checks the tools on PATH from a temporary directory. Project-specific environments, inherited Rust versions, native SDKs and individual package versions are outside these checks. A passing scan does not guarantee a successful build. Workspaces with nested applications should be scanned one app at a time. Yarn Plug'n'Play and alternative environment files may produce misleading results.
+Hatch recognizes Java, .NET, PHP, Docker and Compose project files. Checks for these tools are read-only. See the [setup guide](docs/guide.md) for limitations.
+
+Numeric versions in `.nvmrc`, `.node-version`, `.python-version` and `rust-toolchain.toml` are compared with installed tools. Common local aliases are checked against the available runtime. Unresolved aliases require manual review. Hatch compares Node.js against `engines.node`, Python against `project.requires-python`, rustc against a direct `package.rust-version` and Go against the `go` directive. It checks the tools on PATH from a temporary directory. Project-specific environments, inherited Rust versions, native SDKs and individual package versions are outside these checks. A passing scan does not guarantee a successful build. Workspaces with nested applications should be scanned one app at a time. Alternative environment files may produce misleading results.
 
 Run `npm run dev` for the browser-only design preview. Local scans require the desktop app or CLI.
 

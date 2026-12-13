@@ -596,3 +596,896 @@ dialog [role="alert"] {
     gap: 5px;
   }
 }
+
+.workspace > small {
+  letter-spacing: 0.14em;
+}
+.tabs,
+.runnerHead,
+.actions,
+.stats,
+.scripts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tabs {
+  margin-bottom: 16px;
+}
+.tabs button,
+.scripts button,
+.actions button,
+.previewRepo {
+  border: 1px solid #8885;
+  padding: 8px 13px;
+  overflow-wrap: anywhere;
+}
+.tabs span {
+  width: 8px;
+  height: 8px;
+  background: #999;
+  border-radius: 50%;
+}
+.tabs .live {
+  background: #2ab17a;
+  box-shadow: 0 0 0 3px #2ab17a25;
+}
+.tabs [aria-pressed="true"],
+.scripts [aria-pressed="true"] {
+  background: #ff78441c;
+  border-color: #ff7844;
+}
+.runnerHead {
+  padding: 22px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.runnerHead small {
+  opacity: 0.7;
+}
+.stats {
+  border-top: 1px solid #8884;
+  padding: 20px 22px;
+}
+.stats > div {
+  flex: 1;
+}
+.stats small {
+  display: block;
+  opacity: 0.72;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.stats strong {
+  font-size: 19px;
+  display: block;
+  margin-top: 5px;
+  white-space: nowrap;
+}
+.console {
+  background: #161718;
+  color: #f1f3eb;
+}
+.console .tools {
+  background: #252626;
+  padding: 6px 18px;
+}
+.console .tools > svg {
+  margin: 0 6px 0 0;
+  width: 17px;
+  height: 17px;
+  color: #ff7844;
+}
+.console .tools button {
+  margin-left: auto;
+}
+.console .tools [aria-pressed="true"] {
+  color: #ff966a;
+}
+.console pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  height: clamp(170px, 31vh, 420px);
+  font:
+    13px/1.65 "Geist Mono Variable",
+    monospace;
+  padding: 18px 22px;
+}
+.browser,
+.tip {
+  margin: 17px;
+}
+.tip code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.previewRepo,
+.scripts {
+  margin-top: 12px;
+}
+.repo {
+  margin-top: 12px;
+  padding: 15px;
+  border-radius: 9px;
+  background: #8881;
+  overflow-wrap: anywhere;
+}
+.repo p {
+  margin: 5px 0;
+}
+.repo summary {
+  cursor: pointer;
+  margin-top: 10px;
+}
+.workspace .runner .console .tools button {
+  white-space: nowrap;
+}
+@media (max-width: 930px) {
+  .stats strong {
+    font-size: 16px;
+  }
+  .tabs button,
+  .actions button {
+    font-size: 13px;
+  }
+  .stats {
+    padding: 16px;
+  }
+  .runnerHead {
+    padding: 16px;
+  }
+}
+
+.projectPicker p,
+.projectPicker .choices strong {
+  overflow-wrap: anywhere;
+}
+.projectPicker .choices {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+  max-height: 42vh;
+  overflow: auto;
+}
+.projectPicker .choices button {
+  justify-content: space-between;
+  text-align: left;
+  height: auto;
+  min-height: 48px;
+  padding: 12px;
+  white-space: normal;
+}
+.projectPicker .choices small {
+  max-width: 38%;
+  white-space: normal;
+}
+.projectPicker .choices {
+  grid-template-columns: minmax(0, 1fr);
+}
+.folderHint {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+
+.setupGuide {
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.setupGuide small {
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.setupGuide progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 10px 0 18px;
+  accent-color: #ed602c;
+}
+.setupGuide h3 {
+  font-size: 20px;
+  margin: 0;
+}
+.setupGuide p {
+  max-width: 68ch;
+  line-height: 1.55;
+  margin: 8px 0 16px;
+}
+.setupGuide > button {
+  margin: 4px 10px 4px 0;
+}
+.setupChecklist summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 18px 0;
+}
+
+.tip {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #ed602c66;
+  background: #ed602c0d;
+  overflow-wrap: anywhere;
+}
+dialog .tip {
+  margin: 12px 0;
+}
+.tip summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.tip p {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+.tip button {
+  margin-top: 12px;
+  border: 1px solid #8886;
+  padding: 8px 12px;
+  background: transparent;
+  color: inherit;
+}
+.tip code,
+.tip pre {
+  display: block;
+  padding: 10px;
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.tip [role="status"] {
+  display: block;
+  margin-top: 8px;
+}
+
+.launchGroups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.launchGroups button,
+.launchGroups input[type="text"],
+.launchGroups select {
+  border: 1px solid #8886;
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: inherit;
+  font: inherit;
+}
+.launchGroups select {
+  background: transparent;
+  margin: 8px 0;
+}
+.launchGroups option {
+  color: #222;
+}
+.launchGroups input[type="text"] {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.launchGroups .groupRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #8884;
+  overflow-wrap: anywhere;
+}
+.launchGroups input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #ed602c;
+  flex-shrink: 0;
+}
+.groupTarget {
+  overflow-wrap: anywhere;
+}
+.groupTarget strong {
+  display: block;
+}
+.launchGroups .choices {
+  flex-wrap: wrap;
+}
+
+.heading {
+  flex-wrap: wrap;
+}
+.projectTerminal {
+  width: min(94vw, 1000px);
+  max-height: 95vh;
+}
+.projectTerminal p {
+  overflow-wrap: anywhere;
+}
+.termBox {
+  height: clamp(130px, 55vh, 640px);
+  background: #151514;
+  padding: 10px;
+  resize: vertical;
+  overflow: hidden;
+}
+.termBox .xterm input,
+.termBox .xterm textarea {
+  width: auto;
+  padding: 0;
+}
+.runtimes label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 600;
+}
+.runtimes select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid #8888;
+  border-radius: 6px;
+  font: inherit;
+}
+:focus-visible {
+  outline: 3px solid #175fcc;
+  outline-offset: 2px;
+}
+aside :focus-visible,
+.dark :focus-visible {
+  outline-color: #ffaf73;
+}
+@media (forced-colors: active) {
+  button,
+  input,
+  select,
+  summary,
+  .panel,
+  .row {
+    border: 1px solid ButtonText;
+  }
+  button.active,
+  button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+  :focus-visible {
+    outline: 3px dashed Highlight;
+  }
+  .termBox {
+    forced-color-adjust: none;
+  }
+}
+#root {
+  container-type: inline-size;
+}
+@container (max-width: 760px) {
+  aside {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 4px;
+  }
+  aside strong,
+  aside label,
+  aside footer,
+  aside .recent {
+    display: none;
+  }
+  aside button,
+  aside .primary,
+  aside .clone {
+    width: auto;
+    flex: 0 1 auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 7px;
+    overflow-wrap: anywhere;
+  }
+  main {
+    margin: 0;
+  }
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px;
+  }
+  header form {
+    width: 100%;
+    order: 5;
+    margin: 0;
+  }
+  header input {
+    width: 100%;
+    min-width: 0;
+  }
+  section {
+    padding: 12px;
+  }
+  .hero {
+    padding: 16px;
+  }
+  .stack {
+    display: none;
+  }
+  .hero h1 {
+    font-size: 26px;
+    max-width: 100%;
+  }
+  .summary,
+  .row,
+  article,
+  .choices,
+  .runnerHead,
+  .actions,
+  .tools,
+  .find,
+  .tabs {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  .row small {
+    max-width: 100%;
+  }
+  .summary,
+  .row,
+  .panel,
+  article,
+  .setupGuide,
+  .runnerHead {
+    padding: 10px;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  dialog {
+    max-width: 94cqw;
+    max-height: 90%;
+    padding: 14px;
+    overflow-wrap: anywhere;
+  }
+  button,
+  .scripts button {
+    white-space: normal;
+    max-width: 100%;
+    height: auto;
+  }
+}
+.welcome {
+  max-width: 800px;
+  margin: 5vh auto;
+}
+.welcome > small,
+.library > small {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.welcomeHero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 14px 0 28px;
+}
+.welcomeHero img {
+  width: 23%;
+  max-width: 166px;
+}
+.welcome h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.05;
+  max-width: 530px;
+  letter-spacing: -0.045em;
+}
+.welcome p,
+.desktopNotice {
+  line-height: 1.6;
+  max-width: 62ch;
+}
+.welcomeActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 15px;
+  margin-bottom: 23px;
+}
+.welcomeActions button {
+  padding: 22px;
+  align-items: flex-start;
+  gap: 13px;
+  text-align: left;
+  flex-direction: column;
+  border-radius: 16px;
+}
+.welcomeActions button:hover {
+  border-color: #ff7844;
+  box-shadow: 0 4px 16px #ae430f12;
+}
+.welcomeActions button svg:first-child {
+  background: #ff7844;
+  color: #222;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  padding: 9px;
+}
+.welcomeActions strong {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.welcomeActions span {
+  font-weight: 400;
+  line-height: 1.45;
+}
+.practiceLink {
+  padding-left: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cardLaunch {
+  justify-content: center;
+  margin-top: 12px;
+}
+.updates {
+  margin: 0 0 12px auto;
+  width: fit-content;
+  max-width: 100%;
+}
+.updates summary {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  font-weight: 550;
+}
+.updates[open] {
+  padding: 16px;
+  border: 1px solid #8885;
+  border-radius: 10px;
+}
+.rememberLaunch {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font: inherit;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.rememberLaunch input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: #e86229;
+}
+.desktopNotice {
+  border-left: 3px solid #ff7844;
+  padding: 9px 14px;
+  margin: 15px;
+  background: #ff78440d;
+}
+dialog progress {
+  width: 100%;
+  accent-color: #ed602c;
+}
+@container (max-width:540px) {
+  .welcomeHero img {
+    display: none;
+  }
+
+  .welcome {
+    margin: 0 auto;
+  }
+}
+
+.importContext {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.importContext button {
+  background: #8882;
+  padding: 6px 10px;
+}
+
+.downloads select {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  background: Canvas;
+  color: CanvasText;
+}
+.downloads code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.appLibrary .appPath,
+.appReview {
+  overflow-wrap: anywhere;
+}
+.appLibrary .appPath {
+  margin: 6px 0 18px;
+  user-select: text;
+}
+.appReview {
+  padding: 22px;
+}
+.appLibrary > .actions {
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.appLibrary .empty {
+  margin-top: 20px;
+}
+
+.appUpdates {
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.appUpdates > button {
+  margin-top: 5px;
+  background: #8881;
+  text-align: left;
+}
+.releaseReview {
+  max-height: 88vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.releaseReview form,
+.releaseReview label {
+  display: block;
+  margin: 16px 0;
+}
+.releaseReview input:not([type="checkbox"]) {
+  display: block;
+  border: 1px solid #8887;
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+}
+.releaseReview .actions {
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.releaseReview summary {
+  cursor: pointer;
+}
+.releaseReview > .downloads {
+  padding: 14px;
+  margin: 12px 0;
+}
+
+.releaseReview form {
+  background: transparent;
+  border: 0;
+}
+.releaseReview input[type="checkbox"] {
+  width: auto;
+  accent-color: #db531b;
+}
+
+.projectCheck {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.gitReview {
+  max-height: 88vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.gitReview summary {
+  cursor: pointer;
+}
+.gitReview button {
+  margin-top: 10px;
+}
+
+.removalReview {
+  max-height: 88vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.removalReview .actions button {
+  padding: 9px 12px;
+}
+.windowsMatches > div {
+  background: #8881;
+  border-radius: 9px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.windowsMatches small {
+  margin-top: 5px;
+}
+.appLibrary .tools {
+  flex-wrap: wrap;
+}
+
+header {
+  justify-content: flex-end;
+  height: 54px;
+  border: 0;
+}
+.trayHide {
+  font-size: 13px;
+  color: inherit;
+}
+aside .clone {
+  margin-bottom: 26px;
+}
+aside strong {
+  margin-bottom: 26px;
+}
+.settingsPanel {
+  max-height: 88vh;
+  overflow: auto;
+}
+.settingsPanel .updates,
+.settingsPanel > details {
+  width: 100%;
+  margin: 12px 0;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid #8884;
+}
+.settingsPanel .updates summary {
+  justify-content: flex-start;
+}
+.settingsPanel form {
+  display: flex;
+  margin: 12px 0;
+}
+.settingsPanel form input {
+  flex: 1;
+  min-width: 0;
+}
+.settingsPanel .choices {
+  align-items: center;
+  justify-content: space-between;
+}
+.settingsPanel p {
+  font-size: 13px;
+}
+.settingsPanel > details summary,
+.manageApp summary,
+.checksFold summary,
+.projectInfo summary,
+.moreGroups summary,
+.runDetails summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+}
+.projectInfo,
+.moreGroups,
+.checksFold,
+.runDetails {
+  padding: 14px 0;
+}
+.projectInfo small,
+.manageApp button,
+.moreGroups > div,
+.runDetails > small {
+  margin-top: 10px;
+}
+.runDetails,
+.checksFold {
+  border-top: 1px solid #8883;
+}
+.runDetails summary,
+.runDetails > small,
+.runDetails > p,
+.checksFold summary,
+.checksFold .tags {
+  margin: 0 22px;
+}
+.runDetails[open] summary,
+.checksFold[open] summary {
+  margin-bottom: 16px;
+}
+.runDetails .stats {
+  margin: 12px 0;
+}
+.runDetails > p {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.project .projectInfo {
+  padding-top: 4px;
+}
+.moreGroups {
+  margin-top: 18px;
+}
+.manageApp {
+  max-width: 100%;
+  padding: 6px 0;
+}
+.manageApp[open] {
+  flex: 1 0 100%;
+}
+.manageApp[open] > button {
+  display: inline-flex;
+}
+.appLibrary .project {
+  min-width: 0;
+}
+.hero h1 {
+  margin-bottom: 0;
+}
+.hero {
+  padding: 23px;
+}
+.welcomeActions strong {
+  font-size: 19px;
+}
+.welcomeActions span {
+  opacity: 0.8;
+}
+.welcome .practiceLink {
+  margin-top: 10px;
+}
+.welcomeActions button {
+  gap: 10px;
+}
+@container (max-width:760px) {
+  aside .clone {
+    margin-bottom: 0;
+  }
+  header {
+    height: auto;
+  }
+  .hero {
+    padding: 15px;
+  }
+}
+
+.manageApp .appPath {
+  margin: 12px 0 0;
+  white-space: normal;
+}
+.appLibrary .appUpdates {
+  margin-top: 10px;
+}
+
+.onboarding [hidden] {
+  display: none;
+}
+.sourceToggle {
+  margin-top: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.downloads .estimate {
+  display: block;
+  font-size: 12px;
+  color: #99401a;
+  margin-bottom: 6px;
+  font-family: inherit;
+  font-weight: 600;
+}
+.dark .estimate {
+  color: #ffab83;
+}

@@ -1,7 +1,9 @@
 {
   "productName": "Hatch",
   "identifier": "dev.hatchdesk.workspace",
-  "build": { "frontendDist": "../dist" },
+  "build": {
+    "frontendDist": "../dist"
+  },
   "app": {
     "windows": [
       {
@@ -11,13 +13,36 @@
         "minWidth": 780,
         "minHeight": 600
       }
-    ]
+    ],
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "local-events",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:event:allow-listen",
+            "core:event:allow-unlisten"
+          ]
+        }
+      ]
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "shortDescription": "Scan developer tools and set up local projects",
-    "windows": { "nsis": { "installMode": "currentUser" } }
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

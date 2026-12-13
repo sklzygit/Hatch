@@ -68,6 +68,8 @@ function pair(name, source, width) {
   if (!verify || name !== "banner")
     exportFile("brand/" + name + ".png", render(source, width));
 }
+for (const size of [16, 32, 48, 128])
+  exportFile("extension/icons/" + size + ".png", render(symbol, size));
 for (const dest of ["mark.svg", "docs/symbol.svg"]) exportFile(dest, symbol);
 for (const dest of ["docs/mascot.png", "brand/mascot.png"])
   exportFile(dest, render(symbol, 1024));

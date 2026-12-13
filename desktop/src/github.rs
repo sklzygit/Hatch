@@ -1,12 +1,11 @@
 use serde_json::Value;
 use std::{
     fs,
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
 };
 
-fn repository(input: &str) -> Result<(&str, &str), String> {
+pub(crate) fn repository(input: &str) -> Result<(&str, &str), String> {
     let error = "Enter a public https://github.com/owner/repository URL.";
     let raw = input
         .trim()
@@ -42,25 +41,12 @@ fn repository(input: &str) -> Result<(&str, &str), String> {
     Ok((owner, name))
 }
 
-fn clone_to(url: &str, parent: &Path, log: impl Fn(String) + Sync) -> Result<PathBuf, String> {
-    let (owner, name) = repository(url)?;
-    if !parent.is_absolute() || !parent.is_dir() {
-        return Err("Choose an existing parent folder.".into());
-    }
+pub(crate) fn git_command() -> Result<Command, String> {
     let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
         .filter(|p| p.is_absolute())
         .map(|p| p.join("git.exe"))
         .find(|p| p.is_file())
         .ok_or("Install Git for Windows and restart Hatch.")?;
-    let destination = parent.join(name);
-    if let Err(e) = fs::create_dir(&destination) {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            return Err(
-                "Destination exists. Choose another parent or open the existing project.".into(),
-            );
-        }
-        return Err(e.to_string());
-    }
     let mut cmd = Command::new(git);
     cmd.current_dir(std::env::temp_dir())
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -79,11 +65,50 @@ fn clone_to(url: &str, parent: &Path, log: impl Fn(String) + Sync) -> Result<Pat
             "core.hooksPath=NUL",
             "-c",
             "credential.helper=",
-            "clone",
-            "--progress",
-            "--no-recurse-submodules",
-            "--",
-        ])
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "submodule.recurse=false",
+            "-c",
+            "core.untrackedCache=false",
+            "-c",
+            "http.lowSpeedLimit=1",
+            "-c",
+            "http.lowSpeedTime=30",
+        ]);
+    for (key, _) in std::env::vars_os() {
+        if key
+            .to_string_lossy()
+            .to_ascii_uppercase()
+            .starts_with("GIT_")
+            && !cmd.get_envs().any(|(k, _)| k == key)
+        {
+            cmd.env_remove(key);
+        }
+    }
+    Ok(cmd)
+}
+
+pub(crate) fn clone_to(
+    url: &str,
+    parent: &Path,
+    log: impl Fn(String) + Sync,
+) -> Result<PathBuf, String> {
+    let (owner, name) = repository(url)?;
+    if !parent.is_absolute() || !parent.is_dir() {
+        return Err("Choose an existing parent folder.".into());
+    }
+    let mut cmd = git_command()?;
+    let destination = parent.join(name);
+    if let Err(e) = fs::create_dir(&destination) {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err(
+                "Destination exists. Choose another parent or open the existing project.".into(),
+            );
+        }
+        return Err(e.to_string());
+    }
+    cmd.args(["clone", "--progress", "--no-recurse-submodules", "--"])
         .arg(format!("https://github.com/{owner}/{name}.git"))
         .arg(&destination);
     if let Err(err) = crate::install::execute(cmd, "Git", log) {
@@ -110,38 +135,16 @@ pub async fn clone_github(
     .map_err(|e| e.to_string())?
 }
 
-fn validate_launch(report: &Value, script: &str, preview: &str) -> Result<(), String> {
-    if !matches!(script, "dev" | "start")
-        || report["launch"]["name"] != script
-        || report["launch"]["body"] != preview
-        || !report["steps"].as_array().is_some_and(Vec::is_empty)
+pub fn validate_launch(report: &Value, script: &str, preview: &str) -> Result<(), String> {
+    if !report["scripts"].as_array().is_some_and(|scripts| {
+        scripts
+            .iter()
+            .any(|entry| entry["name"] == script && entry["body"] == preview)
+    }) || !report["steps"].as_array().is_some_and(Vec::is_empty)
     {
         return Err("Project requirements or script changed. Scan again before starting.".into());
     }
     Ok(())
-}
-
-#[tauri::command]
-pub async fn start_project(path: PathBuf, script: String, preview: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if !path.is_absolute() {
-            return Err("Choose an absolute path.".into());
-        }
-        validate_launch(&hatchdesk::scan(&path)?, &script, &preview)?;
-        let mut command = crate::install::npm_command()?;
-        let mut child = command
-            .args(["--ignore-scripts", "run", &script])
-            .current_dir(path)
-            .creation_flags(0x00000010)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 #[test]
@@ -188,7 +191,7 @@ fn refuses_existing_folder() {
 }
 #[test]
 fn launch_must_match_review() {
-    let report = serde_json::json!({"steps":[],"launch":{"name":"dev","body":"vite"}});
+    let report = serde_json::json!({"steps":[],"scripts":[{"name":"dev","body":"vite"}]});
     assert!(validate_launch(&report, "dev", "vite").is_ok());
     assert!(validate_launch(&report, "dev", "other").is_err());
     assert!(validate_launch(&report, "build", "vite").is_err());

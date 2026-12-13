@@ -1,0 +1,74 @@
+a.hatch-open-repo {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+  background: #ff7844;
+  color: #211f1d !important;
+  border: 1px solid #211f1d40;
+  border-radius: 7px;
+  height: 32px;
+  padding: 0 12px;
+  font:
+    600 14px/1 system-ui,
+    sans-serif;
+  box-shadow: 0 1px 1px #211f1d14;
+  text-decoration: none !important;
+}
+a.hatch-open-repo:hover {
+  background: #ff9269;
+}
+a.hatch-open-repo:focus-visible {
+  outline: 3px solid #388bfd;
+  outline-offset: 2px;
+}
+a.hatch-open-repo span {
+  margin-right: 0.25em;
+}
+a.hatch-open-repo:has(+ [data-hatch-dropdown="split"]) {
+  border-radius: 7px 0 0 7px;
+}
+button[data-hatch-dropdown="split"] {
+  border-radius: 0 7px 7px 0 !important;
+  background: #ff7844 !important;
+  color: #211f1d !important;
+  border-color: #211f1d40 !important;
+  min-width: 34px !important;
+  padding: 0 9px !important;
+}
+button[data-hatch-dropdown="split"]:hover {
+  background: #ff9269 !important;
+}
+button[data-hatch-dropdown="split"] svg {
+  color: inherit !important;
+}
+button[data-hatch-dropdown="split"] [data-component="text"],
+button[data-hatch-dropdown="split"] [data-component="leadingVisual"] {
+  display: none !important;
+}
+button[data-hatch-dropdown="split"] [data-component="trailingVisual"] {
+  margin: 0 !important;
+}
+a.hatch-menu-link {
+  display: block;
+  padding: 8px 12px;
+  margin: 4px 0;
+  font-weight: 600;
+  border-radius: 6px;
+  background: #ff7844;
+  color: #211f1d !important;
+}
+@media (max-width: 900px) {
+  a.hatch-open-repo {
+    padding: 0 9px;
+  }
+  a.hatch-open-repo span {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  a.hatch-open-repo {
+    color: LinkText !important;
+    border: 1px solid LinkText;
+  }
+}
