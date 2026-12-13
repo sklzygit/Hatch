@@ -3,6 +3,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="referrer" content="no-referrer" />
+  <link rel="canonical" href="https://openhatch.app/open.html" />
   <title>Open with Hatch</title>
   <link rel="icon" href="symbol.svg" />
   <style>
@@ -134,10 +135,6 @@
           <label for="snippet">Markdown</label>
           <textarea id="snippet" readonly rows="4"></textarea>
           <button id="markdown">Copy Markdown</button>
-          <small id="local" hidden
-            >This local preview generates links for the planned public page.
-            They won’t work until that page is published.</small
-          >
         </details>
       </div>
       <p role="status" id="status"></p>
@@ -158,10 +155,7 @@
   <script>
     const byId = (id) => document.getElementById(id);
     const input = byId("url");
-    const base = "https://sklzygit.github.io/Hatch/";
-    byId("local").hidden =
-      location.protocol !== "file:" &&
-      location.origin === "https://sklzygit.github.io";
+    const base = "https://openhatch.app/";
     function update() {
       const raw = input.value.trim();
       const match = raw.match(

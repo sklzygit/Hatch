@@ -1,6 +1,6 @@
 # Hatch quick start
 
-[Download for Windows x64](https://github.com/sklzygit/Hatch/releases/latest) · [Watch the demo](https://sklzygit.github.io/Hatch/#demo) · [Build from source](../README.md#run-the-desktop-app)
+[Download for Windows x64](https://github.com/sklzygit/Hatch/releases/latest) · [Watch the demo](https://openhatch.app/#demo) · [Build from source](../README.md#run-the-desktop-app)
 
 ## Choose a download
 
@@ -22,11 +22,11 @@ Open **Settings > Sample project**, select **View setup plan** and choose **Prev
 
 In a build with link support, choose **Import from GitHub** and expand **Open with Hatch links**. Select **Enable links** to register this copy for your Windows account. Before moving or removing it, return here and select **Disable links**. A different copy cannot take over the existing registration.
 
-Open [the local badge generator](open.html) in a browser. Paste a public GitHub repository URL and select **Open in Hatch**. Review the owner and repository in Hatch. Only **Check for downloads** requests repository details. To work with source code, choose a parent folder and select **Save and scan**. Without link support, use **Copy URL** and paste the address in Hatch.
+Open [the badge generator](https://openhatch.app/open.html) in a browser. Paste a public GitHub repository URL and select **Open in Hatch**. Review the owner and repository in Hatch. Only **Check for downloads** requests repository details. To work with source code, choose a parent folder and select **Save and scan**. Without link support, use **Copy URL** and paste the address in Hatch.
 
 The link format is `hatchdesk://open/owner/repository`. It accepts no commands, folder paths, extra parameters or branches. If a dialog is open, Hatch waits and presents the latest pending link after it closes.
 
-Expand **Create a README badge** to preview the Markdown. The badge uses an HTTPS landing page so readers without Hatch can still open GitHub. The public page and badge must be deployed before using this Markdown in a public README.
+Expand **Create a README badge** to preview the Markdown. The badge uses an HTTPS landing page so readers without Hatch can still open GitHub. The generated link points to openhatch.app and includes the repository name after the # sign.
 
 ## Work with a repository
 
