@@ -51,7 +51,7 @@ export function nextStep(report, sample = false) {
     runtime:
       "The tools Hatch checked passed. The project may need another command or a specific tool version. Check its setup instructions.",
     general:
-      "The setup checks passed, but the last run failed. Review the error in Processes before trying again.",
+      "The setup checks passed, but the last run failed. Review the error in Running before trying again.",
   };
   return {
     ...guide,
@@ -154,7 +154,7 @@ function setupStep(report, sample) {
   if (checks.some((c) => !c.ok && c.name === "Project packages"))
     return {
       title: "Download the project's packages manually",
-      text: "Follow the installation instructions in the project's README. The command in the checklist can run code on this PC. Only use it for a project you trust, then select Rescan.",
+      text: "Follow the installation instructions in the project's README. The command in the checklist can run code on this PC. Only use it for a project you trust, then check the project again.",
     };
   if (checks.some((c) => !c.ok && c.name === "Environment"))
     return {
@@ -168,7 +168,7 @@ function setupStep(report, sample) {
         ? "Imagine adding the website address the app needs. Finish the example to see what happens next."
         : report.missingSettings?.length
           ? "Add the missing settings from the project instructions. Hatch checks which names are present and leaves existing entries alone."
-          : "Look for .env.example in the project folder. Add the missing settings to .env using the README as a guide. Keep passwords and keys private. Hatch checks names only. Select Rescan when done.",
+          : "Look for .env.example in the project folder. Add the missing settings to .env using the README as a guide. Keep passwords and keys private. Hatch checks names only. Check the project again when done.",
       detail: report.missingSettings?.length
         ? undefined
         : steps.find((s) => s.title?.includes(".env"))?.title,
@@ -176,7 +176,7 @@ function setupStep(report, sample) {
   if (steps.length)
     return {
       title: "Check the remaining steps",
-      text: "Follow the checklist below and select Rescan when done.",
+      text: "Follow the checklist below, then check the project again.",
     };
   if (sample)
     return {
@@ -201,7 +201,7 @@ function setupStep(report, sample) {
         : "Ready to review the start command",
       text: report.pythonPackages?.command
         ? "If this is your first time opening the project, review its Python packages first. Only start projects you trust."
-        : "Starting this project runs code with your permissions. Only approve code you trust. You can see its output and stop it in Processes.",
+        : "Starting this project runs code with your permissions. Only approve code you trust. You can see its output and stop it in Running.",
     };
   if (
     checks.some((c) =>
@@ -320,40 +320,73 @@ export function canReviewRetry(fresh, command) {
 
 export function firstRunGuide(report, pythonReviewed = false) {
   const guide = nextStep(report);
-  if (guide.action === "packages" && !report.missingPackages?.length)
+
+  if (guide.action === "runtime")
     return {
       ...guide,
-      title: "Download project packages",
-      text: "Review the download first. Hatch skips automatic install scripts, so some projects may need extra setup.",
+      text:
+        (tools[guide.runtime]?.split(". ")[0].replace(/\.$/, "") ||
+          "This project needs another tool") +
+        ". Review the installer to see what will change on your PC.",
+    };
+  if (guide.action === "packages") {
+    const repair = !!report.missingPackages?.length;
+    return {
+      ...guide,
+      title: repair
+        ? "Some project files are missing"
+        : "Get the files this project needs",
+      text: repair
+        ? "Hatch can try to restore them in the project folder."
+        : "The download adds missing software to the project folder. You can review it before anything is installed.",
+    };
+  }
+  if (guide.action === "settings")
+    return {
+      ...guide,
+      text: "Use the project instructions to fill in the missing settings. Your existing settings stay as they are.",
+    };
+  if (guide.action === "launch" && report.checks.some((c) => !c.ok))
+    return {
+      action: "manual",
+      title: "One more check needs attention",
+      text: "Open the project overview to see what’s missing, then check the project instructions.",
     };
   if (
     report.steps.length ||
     report.launchIssue ||
     report.checks.some((c) => !c.ok) ||
-    report.missingPackages?.length ||
-    guide.action === "packages"
+    report.missingPackages?.length
   )
     return guide;
+  if (report.pythonPackages?.manual && !pythonReviewed)
+    return {
+      action: "manual",
+      title: "Follow the Python setup instructions",
+      text: report.pythonPackages.manual,
+    };
   if (!pythonReviewed && report.pythonPackages?.packages && !report.pythonEnv)
-    return { ...guide, action: "venv" };
+    return {
+      action: "venv",
+      title: "Give this project its own Python environment",
+      text: "This keeps its packages separate from your other projects.",
+    };
   if (!pythonReviewed && report.pythonPackages?.command)
     return {
       action: "pip",
       title: "Review Python packages",
-      text: "Hatch can install the packages listed by this project into its own Python environment. If you set them up yourself, you can skip this step.",
+      text: "Hatch can install the files this project needs in its own Python environment.",
     };
   if (guide.action === "launch")
     return {
       ...guide,
       title: "Ready to start",
-      text: report.launch?.desktop
-        ? "Review the command to open the desktop app. The first build may take a few minutes."
-        : "Review what the project will run on your PC. You can stop it in Processes.",
+      text: "Review what will run on your PC. Only start projects you trust.",
     };
   return {
     ...guide,
     action: "instructions",
     title: "Check the project instructions",
-    text: "Hatch found no start command it can run. This may be a library or a tool with its own setup instructions.",
+    text: "Hatch couldn’t find a way to start this project. Check its instructions to see how to use it.",
   };
 }

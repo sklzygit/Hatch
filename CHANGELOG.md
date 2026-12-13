@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Start from a GitHub link, a folder or a program already on your PC. Keep apps and projects together in Library, switch between grid and list, and undo shortcut removal.
+- Review Windows downloads, check the publisher when available and follow installer or portable ZIP setup. Saving an app and launching it are separate decisions.
+- Continue downloads in the background while Hatch is running. Retry interrupted transfers or check a changed release again.
+- Sign in to GitHub optionally to browse repositories and stars, import private projects and check private repositories listed during this session.
+- Stay signed in across restarts with Windows Credential Manager. Sign out to remove the saved account.
+- Follow guided setup, pause Git installation and resume later. See what will open before approving a command.
+- Manage active projects in Running, review individual changes in Updates and reconnect missing shortcuts in Help.
+
 ## 0.5.0
 
 - Follow **First run** after importing source code. Pause with **Finish later** and resume from the library.

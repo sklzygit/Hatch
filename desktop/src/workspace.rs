@@ -486,7 +486,25 @@ pub fn processes(state: tauri::State<Workspace>, selected: Option<String>) -> Ve
         } else {
             Value::Null
         };
-        items.push(json!({"group":r.group,"id":key,"path":r.path,"script":r.script,"preview":r.preview,"status":r.state,"elapsed":r.elapsed,"cpu":r.cpu,"peak":r.peak,"pid":r.child.id(),"lines":lines}));
+        // Other rows only need recent local address candidates while Running is visible.
+        let addresses = if selected.is_some() && lines.is_null() && r.state == "Running" {
+            let log = r.lines.lock().unwrap();
+            let mut candidates: Vec<_> = log
+                .iter()
+                .rev()
+                .filter(|line| {
+                    ["localhost:", "127.0.0.1:", "0.0.0.0:", "[::1]:"]
+                        .iter()
+                        .any(|host| line.contains(host))
+                })
+                .take(8)
+                .collect();
+            candidates.reverse();
+            json!(candidates)
+        } else {
+            Value::Null
+        };
+        items.push(json!({"addresses":addresses,"group":r.group,"id":key,"path":r.path,"script":r.script,"preview":r.preview,"status":r.state,"elapsed":r.elapsed,"cpu":r.cpu,"peak":r.peak,"pid":r.child.id(),"lines":lines}));
     }
     items.sort_by_key(|v| std::cmp::Reverse(v["pid"].as_u64()));
     items

@@ -32,7 +32,7 @@ test("corrupt storage leaves the library available", () => {
   );
 });
 
-import { hint, localServer, repoSlug } from "./diagnostics.js";
+import { hint, localServer, repoSlug, suggestedProject } from "./diagnostics.js";
 test("accept only a local URL and a valid port", () => {
   assert.deepEqual(localServer(["Local: http://localhost:5173/"]), {
     port: 5173,
@@ -164,7 +164,10 @@ test("specific build failures win over trailing symptoms and keep matching evide
   assert.match(hint(lines).title, /build tools/);
   assert.match(hint(["x".repeat(220) + " WinError 5"]).evidence, /WinError 5/);
   assert.match(hint(["ERR_PNPM_OUTDATED_LOCKFILE"]).title, /lockfile/);
-  assert.match(hint(["Could not resolve host: test"]).title, /network/);
+  assert.match(
+    hint(["Could not resolve host: test"]).title,
+    /connect to the server/,
+  );
   assert.match(
     hint(["error: " + String.fromCharCode(27) + "[31mEPERM"]).title,
     /access/,
@@ -731,7 +734,7 @@ test("a retry review requires the same missing packages and working tools", () =
   }
 });
 
-import { libraryRows, runningSession } from "./projects.js";
+import { appRows, libraryRows, runningSession } from "./projects.js";
 test("library search combines status, favourite, project kind and tools", () => {
   const p = {
     name: "Orbit",
@@ -1013,4 +1016,276 @@ test("First run survives rescans without storing the scanned commands", () => {
     record(again, { ...report, firstRun: false })[0].firstRun,
     false,
   );
+});
+
+import { downloadAction, installedCandidates } from "./releases.js";
+test("download actions keep ambiguous executables and unsupported packages manual", () => {
+  assert.equal(
+    downloadAction({ name: "setup.exe", kind: "Windows installer" }),
+    "setup",
+  );
+  assert.equal(downloadAction({ name: "app.MSI" }), "setup");
+  assert.equal(downloadAction({ name: "app.zip" }), "extract");
+  assert.equal(
+    downloadAction({ name: "app.exe", label: "Portable EXE" }),
+    "portable",
+  );
+  for (const name of ["app.exe", "package.msix", "setup.exe.txt"])
+    assert.equal(downloadAction({ name }), null);
+});
+test("installer detection only suggests plausible programs for review", () => {
+  const files = [
+    "Hatch.exe",
+    "HatchHelper.exe",
+    "unins-Hatch.exe",
+    "Other.exe",
+  ];
+  assert.deepEqual(installedCandidates([files[1]], files, "owner/Hatch"), [
+    "Hatch.exe",
+  ]);
+});
+
+import { initialProgram, suggestedProgram } from "./releases.js";
+test("Portable suggestions require a unique name match", () => {
+  const app = "C:\\Apps\\notepad++.exe",
+    slug = "notepad-plus-plus/notepad-plus-plus";
+  assert.equal(suggestedProgram(["updater.exe", app], slug), app);
+  assert.equal(suggestedProgram([app, "x64\\notepad++.exe"], slug), null);
+  assert.equal(suggestedProgram(["installer.exe"], slug), null);
+});
+
+test("Windows app favourites, versions and missing shortcuts are searchable in Library", () => {
+  const apps = appRows(
+    [
+      {
+        path: "C:/Notes.exe",
+        product: "Apple Notes",
+        version: "2.5",
+        ready: true,
+      },
+      { path: "C:/Gone.exe", ready: false },
+    ],
+    { "c:/notes.exe": { starred: true } },
+  );
+  const [match] = libraryRows(
+    apps,
+    [{ path: "C:/Notes.exe", status: "Running" }],
+    "notes 2.5",
+    "name",
+  );
+  assert.equal(match.p.pinned, true);
+  assert.equal(match.status, "Ready");
+  assert.equal(match.session, null);
+  assert.deepEqual(
+    libraryRows(apps, [], "missing file", "name").map((row) => row.p.name),
+    ["Gone"],
+  );
+});
+test("rescanning a project preserves its place among recently launched apps", () => {
+  const path = "C:/Project";
+  const projects = record([{ path, scanned: 1, lastLaunch: 5 }], {
+    path,
+    name: "Project",
+    tags: [],
+    steps: [],
+  });
+  assert.equal(projects[0].added, 1);
+  assert.equal(projects[0].lastLaunch, 5);
+  const apps = appRows([{ path: "C:/Notes.exe", ready: true }], {
+    "c:/notes.exe": { lastLaunch: 6 },
+  });
+  assert.equal(
+    libraryRows([...projects, ...apps], [], "", "recent")[0].p.name,
+    "Notes",
+  );
+});
+
+test("matching EXE and MSI installers suggest setup without guessing between editions", () => {
+  const stem = "npp.8.9.9.1.Installer.x64";
+  const plan = (...other) =>
+    releasePlan(
+      "owner/app",
+      fixture(stem + ".msi", stem + ".exe", "npp.portable.x64.zip", ...other),
+      "x64",
+    );
+  assert.equal(plan().state, "match");
+  assert.equal(fileChoice(plan()).initial, stem + ".exe");
+  assert.equal(plan().files.length, 3);
+  assert.equal(plan("other-setup-x64.exe").state, "review");
+  assert.equal(
+    releasePlan("owner/app", fixture("setup.exe", "setup.msi"), null).state,
+    "review",
+  );
+});
+
+test("new helper processes and installers cannot replace the main app suggestion", () => {
+  const files = [
+    "HatchHelper.exe",
+    "HatchSetup.exe",
+    "HatchUpdater.exe",
+    "HatchCrashReporter.exe",
+    "HatchInstaller.exe",
+    "Hatch.exe",
+  ];
+  assert.deepEqual(installedCandidates([], files, "owner/Hatch"), [
+    "Hatch.exe",
+  ]);
+});
+
+test("first run distinguishes repair from a fresh download and checks tools first", () => {
+  const report = {
+    steps: [{ title: "Download", command: "npm ci" }],
+    checks: [],
+    packageInstall: "npm ci",
+    missingPackages: ["react"],
+  };
+  assert.match(firstRunGuide(report).title, /missing/);
+  assert.equal(firstRunGuide(report).action, "packages");
+  report.steps.unshift({ title: "Install Node", runtime: "Node.js" });
+  assert.equal(firstRunGuide(report).runtime, "Node.js");
+  report.steps.shift();
+  report.missingPackages = [];
+  assert.doesNotMatch(firstRunGuide(report).title, /missing/);
+});
+test("first run keeps unsupported Python requirements and unresolved checks out of launch", () => {
+  const report = { steps: [], checks: [], scripts: [{ name: "app.py" }] };
+  const manual = firstRunGuide({
+    ...report,
+    pythonPackages: { manual: "Read project instructions" },
+  });
+  assert.equal(manual.action, "manual");
+  assert.match(manual.text, /instructions/);
+  const pending = firstRunGuide({
+    ...report,
+    checks: [{ name: "Another tool", ok: false }],
+  });
+  assert.notEqual(pending.action, "launch");
+});
+
+test("Git for Windows self-extractors cannot be saved as portable apps", () => {
+  for (const name of [
+    "PortableGit-2.56.1.2-64-bit.7z.exe",
+    "setup-x64.zip.exe",
+  ]) {
+    const plan = releasePlan("owner/app", fixture(name), "x64");
+    assert.equal(plan.state, "review");
+    assert.equal(plan.files[0].label, "Self-extracting archive");
+    assert.equal(downloadAction(plan.files[0]), null);
+  }
+});
+test("exclude 386 assets without excluding x86-64 builds", () => {
+  const plan = releasePlan(
+    "owner/app",
+    fixture(
+      "gh_windows_386.msi",
+      "gh_windows_386.zip",
+      "LocalSend-windows-x86-64.exe",
+    ),
+    "x64",
+  );
+  assert.deepEqual(
+    plan.files.map((f) => f.name),
+    ["LocalSend-windows-x86-64.exe"],
+  );
+});
+
+import { sourcePreview } from "./releases.js";
+test("source previews distinguish setup from instructions and flag missing Git", () => {
+  const plan = { files: [], state: "source" };
+  const guide = projectGuide({}, [{ name: "package.json" }], {
+    scripts: { dev: "vite" },
+  });
+  const web = sourcePreview(plan, guide, [
+    ["Git", true],
+    ["Node.js", false],
+  ]);
+  assert.equal(web.canScan, true);
+  assert.match(web.text, /browser/);
+  assert.match(web.requirements, /Node.js/);
+  const blocked = sourcePreview(plan, guide, [["Git", false]]);
+  assert.equal(blocked.needsGit, true);
+  assert.match(blocked.requirements, /Git/);
+  assert.equal(sourcePreview({ ...plan, state: "offline" }, guide, []), null);
+  assert.equal(sourcePreview({ ...plan, files: [{}] }, guide, []), null);
+  for (const g of [
+    sourceGuide("A CLI", ""),
+    projectGuide(sourceGuide("A Python library", ""), [], null),
+    {},
+  ]) {
+    assert.equal(sourcePreview(plan, g, []).canScan, false);
+  }
+  assert.match(
+    projectGuide(sourceGuide("A Python library", ""), [], null).kind,
+    /library/,
+  );
+  assert.equal(projectGuide({}, [{ name: "main.py" }], null).target, "python");
+});
+
+test("suggest the project without importing a specific release or forwarding URL parameters", () => {
+  const base = "https://github.com/owner/project";
+  for (const suffix of ["/releases/tag/v1", "/blob/main/README.md", "/issues/42", "/tree/dev", "#readme", "?tab=readme"]) {
+    assert.equal(suggestedProject(base + suffix), "owner/project");
+    assert.equal(repoSlug(base + suffix), null);
+  }
+  for (const url of [base, base + "/random", base + "/releasesFake", "https://github.com.example/a/b/issues", "https://github.com/a/../blob/main", "https://user@github.com/a/b/tree/main"]) {
+    assert.equal(suggestedProject(url), null);
+  }
+});
+
+test("Only preselect a single matching app or the reviewed portable executable", () => {
+  const slug = "owner/Editor";
+  assert.equal(initialProgram([], slug, "extract"), "");
+  assert.equal(initialProgram(["Editor.exe"], slug, "extract"), "Editor.exe");
+  assert.equal(initialProgram(["Editor.exe", "helper.exe"], slug, "extract"), "");
+  assert.equal(initialProgram(["EditorInstaller.exe"], slug, "setup"), "");
+  assert.equal(initialProgram(["Other.exe"], slug, "extract"), "");
+  assert.equal(initialProgram(["Editor-x64.exe"], slug, "portable"), "Editor-x64.exe");
+});
+
+import { setupOutcome } from "./projects.js";
+test("Setup describes the preferred launch and avoids guessing from tags", () => {
+  const report = { scripts: [{name:"dev",body:"vite"}, {name:"Desktop",body:"tauri dev"}] };
+  assert.match(setupOutcome(report), /separate window/);
+  assert.match(setupOutcome(report, "dev"), /Open in browser/);
+  assert.match(setupOutcome(report, "removed"), /Desktop app/);
+  assert.match(setupOutcome({scripts:[{name:"main.py",body:"python main.py"}]}), /may not open/);
+  assert.match(setupOutcome({scripts:[{name:"manage.py",body:"python -u manage.py runserver 8000"}]}), /Website/);
+  assert.equal(setupOutcome({tags:["React"],scripts:[]}), null);
+});
+
+import { downloadRecovery } from "./diagnostics.js";
+test("Download recovery checks changed files again instead of retrying stale metadata", () => {
+  for (const reason of ["GitHub checksum mismatch.", "File exceeds the size GitHub reported.", "The release file is unavailable or changed.", "Unsupported GitHub checksum.", "Choose a file up to 4 GiB"]) {
+    assert.equal(downloadRecovery(reason).action, "review");
+  }
+  for (const reason of ["Download interrupted.", "Download cancelled.", "Could not reach GitHub."]) {
+    assert.equal(downloadRecovery(reason).action, "retry");
+  }
+  const disk = downloadRecovery("Could not save in Downloads. private/path (os error 112)");
+  assert.match(disk.title, /space/);
+  assert.doesNotMatch(JSON.stringify(disk), /private/);
+});
+test("A missing or occupied destination calls for another folder", () => {
+  for (const message of ["Destination exists. Choose another parent or open the existing project.", "Choose an existing parent folder."]) {
+    assert.equal(hint([message]).recovery, "folder");
+    assert.equal(hint(["Error: " + message]).recovery, "folder");
+  }
+});
+
+test("Unavailable WinGet points to App Installer without a command", () => {
+  const issue = hint(["WinGet is unavailable. Install Microsoft App Installer or set up the runtime manually."]);
+  assert.match(issue.message, /Microsoft Store/);
+  assert.equal(issue.recovery, "rescan");
+});
+
+import { updateGroup } from "./appUpdates.js";
+test("Updates groups projects and apps by the next user action", () => {
+  for (const state of ["available", "Update available"])
+    assert.equal(updateGroup(state), "Updates available");
+  for (const state of ["current", "updated", "Up to date"])
+    assert.equal(updateGroup(state), "Up to date");
+  for (const state of ["paused", "failed", "missing", "setup", "diverged", "Compare manually", undefined])
+    assert.equal(updateGroup(state), "Needs attention");
+  assert.equal(updateGroup("unlinked"), "Set up checks");
+  assert.equal(updateGroup("unchecked"), "Not checked yet");
 });

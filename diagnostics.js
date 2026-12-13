@@ -11,10 +11,31 @@ export function localServer(lines) {
   }
   return null;
 }
-export const hatchVersion = "0.5.0";
+export const hatchVersion = "0.6.0";
 
 // Specific causes come before generic symptoms. Only fixed labels go into reports.
 const rules = [
+  [
+    /WinGet (?:is )?unavailable/i,
+    "Windows needs App Installer",
+    "Open Microsoft Store and search for App Installer by Microsoft. Install or update it, then restart Hatch and continue setup from your Library.",
+    "rescan",
+    "runtime",
+  ],
+
+  [
+    /^(?:Error: )?Destination exists\./i,
+    "There’s already a folder with this name",
+    "Choose another folder to keep both copies. Hatch hasn’t replaced your existing files.",
+    "folder",
+  ],
+  [
+    /^(?:Error: )?Choose an existing parent folder/i,
+    "Hatch couldn’t find that folder",
+    "Choose an existing folder on your PC to save the project in.",
+    "folder",
+  ],
+
   [
     /project requirements or script changed|setup requirements changed|launcher changed|python (?:environment|entry point|requirements) changed|version differs from the scan/i,
     "The project changed since the last check",
@@ -93,7 +114,7 @@ const rules = [
   [
     /EADDRINUSE|address already in use|port (?:\d+ )?is already in use|WinError 10048/i,
     "Another app is using this port",
-    "Check Processes for another copy of this project. Stop it if you started it, or use a different port as described in the README.",
+    "Check Running for another copy of this project. Stop it if you started it, or use a different port as described in the README.",
   ],
   [
     /ENOSPC|no space left on device|not enough space on the disk/i,
@@ -114,12 +135,12 @@ const rules = [
   [
     /repository .*not found|could not read Username|authentication failed/i,
     "The repository may be private or unavailable",
-    "Open the link in a signed-out browser. Hatch needs a public repository address without a branch or file path.",
+    "Check the link and your access on GitHub. For a private project, sign in to Hatch and choose it from your account.",
   ],
   [
     /ENOTFOUND|EAI_AGAIN|could not resolve host|ECONNRESET|ETIMEDOUT|network request failed/i,
-    "A network request failed",
-    "Check your connection and whether the site shown in the output is reachable. If a proxy is required, check its settings before retrying.",
+    "Couldn’t connect to the server",
+    "Check your internet connection and try again. The download site may also be unavailable.",
     "retry",
   ],
   [
@@ -210,4 +231,32 @@ export function processRecovery(item) {
     area: tip?.area || "general",
     label: labels[tip?.area] || "Rescan project",
   };
+}
+
+// Suggest a project for pasted browser links only. Keep external links strict.
+export function suggestedProject(input) {
+  const match = input.trim().match(
+    /^(https:\/\/github\.com\/[^/?#]+\/[^/?#]+)(?:\/(?:releases|blob|tree|issues|pull|wiki|discussions|commit)(?=[/?#]|$)|\/?[?#])/i,
+  );
+  return match ? repoSlug(match[1]) : null;
+}
+
+export function downloadRecovery(error) {
+  const retry = (title, message) => ({ title, message, action: "retry" });
+  const review = (title, message) => ({ title, message, action: "review" });
+  if (/checksum mismatch|exceeds the size/i.test(error))
+    return review("The file didn’t match GitHub’s details", "Hatch discarded the download. Check the latest release before choosing a file again.");
+  if (/unsupported GitHub checksum|unavailable or changed/i.test(error))
+    return review("Hatch couldn’t verify this release", "Check the latest downloads and review the file you want.");
+  if (/up to 4 GiB/i.test(error))
+    return review("This file is too large for Hatch", "Choose a smaller download or use Download in browser under the file details.");
+  if (/download cancelled/i.test(error))
+    return retry("Download cancelled.", "You can start again or close this window.");
+  if (/not enough space|disk full|os error 112\b|no space left/i.test(error))
+    return retry("There isn’t enough space", "Free up space on the drive containing Downloads, then try again.");
+  if (/save in Downloads|Downloads? folder unavailable/i.test(error))
+    return retry("Hatch couldn’t save the file", "Open Downloads in File Explorer and check that you can save files there.");
+  if (/reach GitHub|interrupted|incomplete/i.test(error))
+    return retry("The download didn’t finish", "Check your internet connection, then try again. The download will start from the beginning.");
+  return retry("Hatch couldn’t download this file", "Try again. If it keeps happening, check the project’s release page on GitHub.");
 }

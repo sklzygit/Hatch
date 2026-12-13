@@ -10,11 +10,13 @@ import Troubleshooting from "./Troubleshooting.jsx";
 import React, { useState, useRef, useEffect } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  Activity,
+  ChevronDown,
+  AppWindow,
   Terminal,
   Square,
   RotateCw,
   Globe,
-  FolderOpen,
   Play,
   X,
   Pin,
@@ -45,7 +47,11 @@ export function useRuns(showing) {
           fail("");
           if (next.length && !next.some((x) => x.id === id))
             select(
-              (next.find((x) => x.path.toLowerCase() === id) || next[0]).id,
+              (
+                next.find((x) => x.path.toLowerCase() === id) ||
+                next.find((x) => x.status === "Running") ||
+                next[0]
+              ).id,
             );
         }
       } catch (e) {
@@ -67,6 +73,7 @@ export function Launch({
   restart,
   autoClose,
   trigger,
+  guided = false,
   onRescan,
 }) {
   const dialog = useRef(null);
@@ -81,6 +88,17 @@ export function Launch({
     if (autoClose) dialog.current?.showModal();
   }, []);
   if (!script || report.steps.length) return null;
+  const restarting = restart?.status === "Running";
+  const rememberOption = (
+    <label className="rememberLaunch">
+      <input
+        type="checkbox"
+        checked={remember}
+        onChange={(e) => trust(e.target.checked)}
+      />
+      Allow one-click starts for this command, even if project files change.
+    </label>
+  );
   async function run() {
     wait(true);
     fail("");
@@ -126,9 +144,11 @@ export function Launch({
             dialog.current.showModal();
           }}
         >
-          {restart ? <RotateCw /> : <Play />}
+          {restarting ? <RotateCw /> : <Play />}
           {restart
-            ? "Restart"
+            ? restarting
+              ? "Restart"
+              : "Start again"
             : scripts.length === 1 && isDesktop(script.name)
               ? "Open desktop app"
               : "Review launch"}
@@ -142,9 +162,14 @@ export function Launch({
         }}
         aria-label="Review launch"
       >
-        <small>WORKSPACE / LAUNCH</small>
-        <h2>{restart ? "Restart this project?" : "Start this project?"}</h2>
-        <div className="location">{report.path}</div>
+        <small>{report.name || "PROJECT"}</small>
+        <h2>
+          {restarting
+            ? "Restart this project?"
+            : isDesktop(script.name)
+              ? "Open the desktop app?"
+              : "Start this project?"}
+        </h2>
         {report.config && (
           <p>
             Repository suggestion: <strong>{report.config.launch}</strong>{" "}
@@ -172,31 +197,32 @@ export function Launch({
           </div>
         )}
         <p aria-live="polite">{launchGuide(script).hint}</p>
-        <pre>{commandPreview(script)}</pre>
-        {!restart && (
-          <label className="rememberLaunch">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => trust(e.target.checked)}
-            />
-            Allow one-click starts from Library for this command. Project files
-            can change even if the command stays the same.
-          </label>
-        )}
+        <pre className="launchCommand">{commandPreview(script)}</pre>
+        <details className="setupInfo" key={script.name}>
+          <summary>
+            {guided
+              ? remember
+                ? "Launch options · One-click start enabled"
+                : "Launch options"
+              : "Project folder"}
+          </summary>
+          <div className="location">{report.path}</div>
+          {guided && !restart && rememberOption}
+        </details>
+        {!guided && !restart && rememberOption}
         <p>
-          {restart ? "This stops the previous process first. " : ""}Only run
-          trusted projects. This command runs with your permissions and may
-          download dependencies. Output stays in Hatch and child processes stop
-          when you quit.
+          {restarting ? "This stops the previous process first. " : ""}Only
+          start projects you trust. They run with your permissions and may
+          download more files.
         </p>
         {error && (
           <>
-            <Troubleshooting key={error} stage="Process" lines={[error]} />
-            <details>
-              <summary>Launch error</summary>
-              <pre>{error}</pre>
-            </details>
+            <Troubleshooting
+              key={error}
+              stage="Process"
+              lines={[error]}
+              outputLabel="Launch error and support"
+            />
           </>
         )}
         <div className="choices">
@@ -222,7 +248,9 @@ export function Launch({
             {busy
               ? "Checking…"
               : restart
-                ? "Confirm restart"
+                ? restarting
+                  ? "Confirm restart"
+                  : "Start again"
                 : "Start in Hatch"}
           </button>
         </div>
@@ -230,186 +258,265 @@ export function Launch({
     </>
   );
 }
-export function Running({ runs, open, started, recover, busy }) {
+
+export function Running({ runs, open, started, recover, busy, library }) {
   const { items, id, select } = runs;
-  const [error, fail] = useState(""),
-    [follow, scroll] = useState(true);
+  const current =
+    items.find((x) => x.id === id) ||
+    items.find((x) => x.status === "Running") ||
+    items[0];
+  const active = items.filter((x) => x.status === "Running");
+  const previous = items.filter((x) => x.status !== "Running");
+  const row = (item) => (
+    <RunRow
+      key={item.id + ":" + item.pid}
+      item={item}
+      selected={item === current}
+      select={select}
+      open={open}
+      started={started}
+      recover={recover}
+      busy={busy}
+      groupCount={
+        item.group == null
+          ? 0
+          : active.filter((x) => x.group === item.group).length
+      }
+    />
+  );
+  return (
+    <div className="workspace runningPage">
+      <h1>Running</h1>
+      {runs.error && (
+        <article role="alert">
+          Hatch couldn’t refresh this list. Trying again…
+          <details>
+            <summary>Technical details</summary>
+            {runs.error}
+          </details>
+        </article>
+      )}
+      {!active.length && !runs.error && (
+        <div className="empty panel">
+          <Activity />
+          <h2>Nothing running right now</h2>
+          <p>Projects you start with Hatch will appear here.</p>
+          <button className="primary" onClick={library}>
+            Go to Library
+          </button>
+        </div>
+      )}
+      {active.map(row)}
+      {!!previous.length && (
+        <>
+          <h2 className="pastRuns">Previous runs</h2>
+          {previous.map(row)}
+        </>
+      )}
+    </div>
+  );
+}
+
+function RunRow({
+  item,
+  selected,
+  select,
+  open,
+  started,
+  recover,
+  busy,
+  groupCount,
+}) {
+  const [error, fail] = useState("");
+  const [pending, wait] = useState(false);
+  const [collapsed, collapse] = useState(false);
+  const [follow, scroll] = useState(true);
   const box = useRef(null);
-  const item = items.find((x) => x.id === id) || items[0];
-  const lines = (item?.lines || []).map(cleanLine);
+  const active = item.status === "Running";
+  const desktop = isDesktop(item.script);
+  const lines = (item.lines || []).map(cleanLine);
+  const server = active && !desktop && localServer(item.addresses || lines);
   const recovery = processRecovery(item);
-  const server = localServer(lines),
-    active = item?.status === "Running";
+  const name = projectLabel(item.path);
+  const failed =
+    item.status.startsWith("Exited ") && item.status !== "Exited 0";
+  const Icon = desktop ? AppWindow : server ? Globe : Activity;
   useEffect(() => {
-    if (follow && box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [item, follow]);
+    if (selected && follow && box.current)
+      box.current.scrollTop = box.current.scrollHeight;
+  }, [selected, item, follow]);
   async function action(name) {
+    if (pending) return;
+    wait(true);
     fail("");
     try {
       if (name === "group") await invoke("stop_group", { group: item.group });
       else if (name === "open") await invoke("open_local", server);
-      else await invoke("control", { id: item.id, action: name });
+      else
+        await invoke("control", { id: item.id, pid: item.pid, action: name });
     } catch (e) {
       fail(String(e));
+    } finally {
+      wait(false);
     }
   }
   return (
-    <div className="workspace">
-      <h1>Processes</h1>
-      {(error || runs.error) && (
-        <article role="alert">{error || runs.error}</article>
-      )}
-      {!item ? (
-        <div className="empty panel">
-          <Terminal />
-          <h2>No sessions yet</h2>
-          <p>
-            Open a trusted project, resolve its checks and select Review launch.
-            Its output will appear here.
-          </p>
-          <button className="primary" onClick={() => open()}>
-            <FolderOpen />
-            Open project
+    <div className="panel runner" role="region" aria-label={name}>
+      <div className="runnerHead">
+        <button
+          className="runName"
+          title={item.path}
+          aria-expanded={selected && !collapsed}
+          onClick={() => {
+            collapse(selected ? !collapsed : false);
+            if (!selected) select(item.id);
+          }}
+        >
+          <Icon />
+          <span>
+            <strong>{name}</strong>
+            <small className={active ? "pass" : failed ? "runFailed" : ""}>
+              {active
+                ? desktop
+                  ? "Running · Check the app window"
+                  : server
+                    ? "Browser link ready"
+                    : "Running"
+                : failed
+                  ? "Needs attention"
+                  : item.status === "Stopped"
+                    ? "Stopped"
+                    : "Finished"}
+            </small>
+          </span>
+          <ChevronDown
+            style={{
+              transform: selected && !collapsed ? "rotate(180deg)" : undefined,
+            }}
+          />
+        </button>
+        <div className="actions">
+          {server && (
+            <button
+              className="primary"
+              disabled={pending}
+              onClick={() => action("open")}
+            >
+              <Globe />
+              Open in browser
+            </button>
+          )}
+          <Launch
+            report={{
+              name,
+              path: item.path,
+              steps: [],
+              scripts: [{ name: item.script, body: item.preview }],
+            }}
+            started={started}
+            restart={item}
+            onRescan={(path) => open(path, true, false, null, true)}
+          />
+          <button
+            disabled={pending}
+            title={
+              active
+                ? "Stop this project and its child processes"
+                : "Remove this run from the list"
+            }
+            onClick={() => action(active ? "stop" : "clear")}
+          >
+            {active ? <Square /> : <X />}
+            {active ? "Stop" : "Clear"}
           </button>
         </div>
-      ) : (
+      </div>
+      {error && (
+        <div className="tip" role="alert">
+          Hatch couldn’t complete that action. Check the current status and try
+          again.
+          <details>
+            <summary>Technical details</summary>
+            {error}
+          </details>
+        </div>
+      )}
+      {selected && !collapsed && (
         <>
-          {item.group &&
-            items.some(
-              (x) => x.group === item.group && x.status === "Running",
-            ) && (
-              <button onClick={() => action("group")}>
-                Stop group (
-                {
-                  items.filter(
-                    (x) => x.group === item.group && x.status === "Running",
-                  ).length
-                }
-                )
+          {active && (
+            <Troubleshooting
+              stage="Process"
+              lines={lines}
+              failed={false}
+              outputLabel="Details and support"
+            />
+          )}
+          {recovery && (
+            <Troubleshooting
+              stage="Process"
+              lines={lines}
+              outputLabel="Error details and support"
+              tip={recovery.tip}
+            >
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => recover(item.path, recovery.area)}
+              >
+                {recovery.label}
               </button>
-            )}
-          {items.length > 1 && (
-            <div className="tabs">
-              {items.map((x) => (
-                <button
-                  key={x.id}
-                  title={x.path}
-                  aria-pressed={x.id === item.id}
-                  onClick={() => {
-                    select(x.id);
-                    fail("");
-                  }}
-                >
-                  <span className={x.status === "Running" ? "live" : ""} />
-                  {projectLabel(x.path)}
-                </button>
+            </Troubleshooting>
+          )}
+          {active && groupCount > 1 && (
+            <button
+              className="stopGroup"
+              disabled={pending}
+              onClick={() => action("group")}
+            >
+              Stop group ({groupCount})
+            </button>
+          )}
+          <details className="runDetails" key={item.pid}>
+            <summary>Performance and logs</summary>
+            <small>{item.path}</small>{" "}
+            <div className="stats">
+              {[
+                ["STATE", item.status],
+                [
+                  "TIME",
+                  Math.floor(item.elapsed / 60) +
+                    "m " +
+                    (item.elapsed % 60) +
+                    "s",
+                ],
+                ["CPU", item.cpu.toFixed(1) + "%"],
+                ["PEAK RAM", Math.round(item.peak / 1048576) + " MB"],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <strong>{v}</strong>
+                </div>
               ))}
             </div>
-          )}
-          <div className="panel runner">
-            <div className="runnerHead">
-              <div>
-                <h2>{projectLabel(item.path)}</h2>
-                <small>{item.status}</small>
-              </div>
-              <div className="actions">
-                <Launch
-                  key={item.id}
-                  report={{
-                    path: item.path,
-                    steps: [],
-                    scripts: [{ name: item.script, body: item.preview }],
-                  }}
-                  started={started}
-                  restart={item}
-                  onRescan={(path) => open(path, true, false, null, true)}
-                />
-                <button onClick={() => action(active ? "stop" : "clear")}>
-                  {active ? <Square /> : <X />}
-                  {active ? "Stop" : "Clear"}
+            <div className="console">
+              <div className="tools">
+                <Terminal />
+                <small>
+                  {item.script} · PID {item.pid}
+                </small>
+                <button aria-pressed={follow} onClick={() => scroll(!follow)}>
+                  <Pin />
+                  {follow ? "Following" : "Follow"}
                 </button>
               </div>
+              <pre ref={box} aria-label="Process output">
+                {lines.join("\n") || "Waiting for output…"}
+              </pre>
             </div>
-            {active && isDesktop(item.script) && (
-              <p className="desktopNotice">
-                Look for the app in a separate window.
-              </p>
-            )}
-            {active && server && !isDesktop(item.script) && (
-              <button
-                title={"Local port " + server.port}
-                className="primary browser"
-                onClick={() => action("open")}
-              >
-                <Globe />
-                Open in browser
-              </button>
-            )}
-            {active && (
-              <Troubleshooting
-                key={"live:" + item.id + ":" + item.pid}
-                stage="Process"
-                lines={lines}
-                failed={false}
-              />
-            )}
-            {recovery && (
-              <Troubleshooting
-                key={item.id + ":" + item.pid}
-                stage="Process"
-                lines={lines}
-                tip={recovery.tip}
-              >
-                <button
-                  disabled={busy}
-                  onClick={() => recover(item.path, recovery.area)}
-                >
-                  {recovery.label}
-                </button>
-              </Troubleshooting>
-            )}
-            <details className="runDetails" key={item.pid}>
-              <summary>Performance and logs</summary>
-              <small>{item.path}</small>{" "}
-              <div className="stats">
-                {[
-                  ["STATE", item.status],
-                  [
-                    "TIME",
-                    Math.floor(item.elapsed / 60) +
-                      "m " +
-                      (item.elapsed % 60) +
-                      "s",
-                  ],
-                  ["CPU", item.cpu.toFixed(1) + "%"],
-                  ["PEAK RAM", Math.round(item.peak / 1048576) + " MB"],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <small>{k}</small>
-                    <strong>{v}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="console">
-                <div className="tools">
-                  <Terminal />
-                  <small>
-                    {item.script} · PID {item.pid}
-                  </small>
-                  <button aria-pressed={follow} onClick={() => scroll(!follow)}>
-                    <Pin />
-                    {follow ? "Following" : "Follow"}
-                  </button>
-                </div>
-                <pre ref={box} aria-label="Process output">
-                  {lines.join("\n") || "Waiting for output…"}
-                </pre>
-              </div>
-              <p>
-                Last 300 lines. Stop ends the project and its child processes.
-              </p>
-            </details>
-          </div>
+            <p>
+              Last 300 lines. Stop ends the project and its child processes.
+            </p>
+          </details>
         </>
       )}
     </div>

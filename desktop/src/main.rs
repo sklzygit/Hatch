@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod account;
 mod apps;
 mod discovery;
 mod downloads;
@@ -8,6 +9,8 @@ mod github;
 mod install;
 mod links;
 mod metadata;
+mod portable;
+mod publisher;
 mod python_packages;
 mod terminal;
 mod workspace;
@@ -176,10 +179,21 @@ fn open_project_page(url: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn git_download_page() -> Result<(), String> {
+    open_project_page("https://git-scm.com/install/windows")
+}
+
+#[tauri::command]
 async fn preview_tools(files: Vec<String>) -> Result<Vec<(&'static str, bool)>, String> {
-    tauri::async_runtime::spawn_blocking(move || hatchdesk::preview_tools(files))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut tools = hatchdesk::preview_tools(files);
+        if let Some((_, found)) = tools.iter_mut().find(|(name, _)| *name == "Git") {
+            *found = github::git_available();
+        }
+        tools
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 mod tray;
 fn main() {
@@ -197,6 +211,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(links::forward))
         .manage(terminal::Terminal::default())
         .manage(apps::Library::default())
+        .manage(account::Account::restore())
         .manage(downloads::Downloads::default())
         .manage(workspace::Workspace::default())
         .setup(|app| {
@@ -214,6 +229,12 @@ fn main() {
             links::pending_repository,
             links::link_status,
             github::clone_github,
+            account::github_login,
+            account::github_profile,
+            account::github_logout,
+            account::github_device_page,
+            account::github_repos,
+            account::clone_private,
             git_updates::project_update,
             workspace::start_project,
             workspace::start_group,
@@ -240,8 +261,13 @@ fn main() {
             downloads::save_release,
             downloads::cancel_download,
             downloads::show_download,
+            downloads::download_publisher,
+            downloads::prepare_download,
             host_arch,
             preview_tools,
+            github::git_available,
+            git_download_page,
+            install::install_git,
             open_releases,
             open_feedback,
             install::install,

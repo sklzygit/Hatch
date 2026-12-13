@@ -1,4 +1,5 @@
-﻿import React, { useState, useRef, useEffect } from "react";
+import { RefreshCw, Link2 } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { repoSlug } from "./diagnostics.js";
 import { ReleaseChoice } from "./Onboarding.jsx";
@@ -16,6 +17,8 @@ export default function AppUpdates({
   suggestion,
   disabled,
   onLinked,
+  onStatus,
+  compact = false,
   ref,
 }) {
   const dialog = useRef(null);
@@ -26,14 +29,24 @@ export default function AppUpdates({
   const [editing, edit] = useState(false),
     [result, show] = useState(null),
     [error, fail] = useState(link?.failure || "");
-  const [checking, wait] = useState(false),
-    [saving, setSaving] = useState(false);
-  const busy = saving || checking;
+  const [checking, wait] = useState(false);
+  const busy = checking;
   const slug = repoSlug(url);
   const latest = result?.tag || link?.latest;
   const status = latest
     ? compareVersions(link.version, latest)
     : "Ready to check";
+  const state = !link
+    ? "unlinked"
+    : error
+      ? "failed"
+      : latest
+        ? status
+        : "unchecked";
+  const publish = () => onStatus?.("app:" + path, state);
+  useEffect(() => {
+    if (!checking && !dialog.current?.open) publish();
+  }, [checking, state, path, onStatus]);
   function persist(next) {
     saveSource(path, next);
     setLink(next);
@@ -93,6 +106,7 @@ export default function AppUpdates({
   useEffect(() => {
     if (
       !ref &&
+      !compact &&
       link?.auto &&
       (!link.attempted || Date.now() - link.attempted >= 86400000)
     )
@@ -112,31 +126,49 @@ export default function AppUpdates({
       show(null);
       edit(false);
       fail(next.failure || "");
-      onLinked();
+      onLinked?.();
     } catch {
       fail("Could not save this link on this PC.");
     }
   }
   return (
     <div className="appUpdates">
-      {link && (
+      {link && !compact && (
         <small>
           {link.slug} / {link.version}
         </small>
       )}
-      <button disabled={disabled} onClick={open}>
-        {!link
-          ? "Link GitHub repo"
-          : checking
-            ? "Checking GitHub..."
-            : error
-              ? "Check failed"
-              : latest
-                ? status + " / " + latest
-                : "Check for updates"}
+      <button
+        className={compact ? "projectCheck" : undefined}
+        disabled={disabled || checking}
+        onClick={open}
+      >
+        {compact && (link ? <RefreshCw /> : <Link2 />)}
+        {onStatus
+          ? checking
+            ? "Checking…"
+            : !link
+              ? "Set up checks"
+              : error
+                ? "Review problem"
+                : status === "Update available"
+                  ? "Review update"
+                  : latest
+                    ? "Details"
+                    : "Check for updates"
+          : !link
+            ? "Link GitHub repo"
+            : checking
+              ? "Checking GitHub..."
+              : error
+                ? "Check failed"
+                : latest
+                  ? status + " / " + latest
+                  : "Check for updates"}
       </button>
       <dialog
         ref={dialog}
+        onClose={publish}
         className="releaseReview"
         aria-label={"Updates for " + name}
         onCancel={(e) => {
@@ -145,7 +177,10 @@ export default function AppUpdates({
       >
         <small>APP UPDATES</small>
         <h2>Updates for {name}</h2>
-        <small>{path}</small>
+        <details>
+          <summary>App location</summary>
+          <small>{path}</small>
+        </details>
         {error && <p role="alert">{error}</p>}
         {editing ? (
           <form onSubmit={submit}>
@@ -185,7 +220,7 @@ export default function AppUpdates({
                 checked={auto}
                 onChange={(e) => toggle(e.target.checked)}
               />{" "}
-              Check on opening Apps, once daily
+              Check once a day when I open Installed apps
             </label>
             <p>
               Checks contact GitHub for this repository. Your file path and
@@ -276,8 +311,7 @@ export default function AppUpdates({
                       <ReleaseChoice
                         slug={link.slug}
                         plan={result.plan}
-                        saving={saving}
-                        setSaving={setSaving}
+                        dialog={dialog}
                       />
                     </>
                   )}

@@ -20,33 +20,22 @@ const name = (path) =>
     .pop()
     .replace(/\.exe$/i, "");
 
-export default function Apps({ suggestion, dismiss, locateApp }) {
+export default function Apps({
+  suggestion,
+  dismiss,
+  locateApp,
+  findOnOpen,
+  saved,
+  filter,
+}) {
   const [sort, sortBy] = useState(() => localStorage.savedAppSort || "name");
-  const [preferences, updatePreferences] = useState(() => {
-    try {
-      return JSON.parse(localStorage.savedAppOrder || "{}") || {};
-    } catch {
-      return {};
-    }
-  });
-  function changePrefs(path, patch, old) {
-    const next = { ...preferences };
-    if (old) delete next[old.toLowerCase()];
-    if (path) next[path.toLowerCase()] = patch;
-    updatePreferences(next);
-    try {
-      localStorage.savedAppOrder = JSON.stringify(next);
-    } catch {
-      /* Keep session preferences if storage is full. */
-    }
-  }
-  const prefs = (path) => preferences[path.toLowerCase()] || {};
-  const [apps, setApps] = useState([]),
-    [found, discover] = useState(null),
-    [query, search] = useState("");
+  const { apps, setApps, changePrefs, prefs } = saved;
+  const [found, discover] = useState(null),
+    [query, search] = useState(filter || "");
   const [pending, review] = useState(null),
-    [busy, wait] = useState(false),
+    [working, wait] = useState(false),
     [message, say] = useState("");
+  const busy = working || saved.editing;
   async function run(action) {
     if (!isTauri()) {
       say("Open Hatch on Windows to manage apps.");
@@ -70,8 +59,11 @@ export default function Apps({ suggestion, dismiss, locateApp }) {
   useEffect(() => {
     const old = locateApp?.current;
     if (old) locateApp.current = null;
+    const discoverNow = findOnOpen?.current;
+    if (findOnOpen) findOnOpen.current = false;
     reload().then(() => {
       if (old) pick(old);
+      else if (discoverNow) find();
     });
   }, []);
   function find() {
@@ -94,6 +86,7 @@ export default function Apps({ suggestion, dismiss, locateApp }) {
   function save() {
     run(async () => {
       setApps(await invoke("edit_app", pending));
+      saved.dismissRemoval();
       relocateSource(pending.old, pending.new);
       if (pending.old)
         changePrefs(pending.new, prefs(pending.old), pending.old);
@@ -109,14 +102,8 @@ export default function Apps({ suggestion, dismiss, locateApp }) {
   }
   function launch(path) {
     run(async () => {
-      try {
-        await invoke("launch_app", { path });
-        changePrefs(path, { ...prefs(path), lastLaunch: Date.now() });
-        say("Asked Windows to open " + name(path) + ".");
-      } catch (e) {
-        setApps(await invoke("saved_apps"));
-        throw e;
-      }
+      await saved.launch(path);
+      say("Asked Windows to open " + name(path) + ".");
     });
   }
   const browsing = found !== null;
@@ -306,17 +293,23 @@ export default function Apps({ suggestion, dismiss, locateApp }) {
                           fill={prefs(path).starred ? "currentColor" : "none"}
                         />
                       </button>
+                      <button
+                        disabled={busy}
+                        title="Remove from Hatch and keep the app on this PC"
+                        aria-label={"Remove " + name(path)}
+                        onClick={() => {
+                          say("");
+                          saved.changeShortcut({
+                            path,
+                            name: product || name(path),
+                          });
+                        }}
+                      >
+                        Remove
+                      </button>
                       <details className="manageApp">
                         <summary>Manage</summary>
                         <small className="appPath">{path}</small>
-                        <button
-                          disabled={busy}
-                          aria-label={"Remove " + name(path)}
-                          title="Forget the shortcut and update tracking"
-                          onClick={() => forget(path)}
-                        >
-                          Remove shortcut
-                        </button>
                         <Uninstall
                           path={path}
                           name={name(path)}

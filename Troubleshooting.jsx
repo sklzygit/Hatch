@@ -7,6 +7,7 @@ export default function Troubleshooting({
   failed = true,
   tip = hint(lines),
   children,
+  outputLabel,
 }) {
   const [preview, show] = useState("");
   const [status, setStatus] = useState("");
@@ -20,14 +21,24 @@ export default function Troubleshooting({
       setStatus("Select the report above and copy it manually.");
     }
   }
-  return (
-    <div className="tip">
-      <strong>{tip?.title || "Hatch couldn't identify the cause"}</strong>
-      <p>
-        {tip?.message ||
-          "Check the first error in the output and compare it with the project's setup instructions. You can prepare a report for the maintainer below."}
-      </p>
-      {tip && (
+  const fallback = {
+    Clone: [
+      "The project couldn’t be saved",
+      "Check the link and save location, then try again.",
+    ],
+    Setup: [
+      "Setup didn’t finish",
+      "Check the project again before retrying. Some files may already be installed.",
+    ],
+    Process: [
+      "The project couldn’t run",
+      "Check the project’s setup and instructions before starting again.",
+    ],
+  }[stage];
+  const support = (
+    <>
+      {" "}
+      {tip && !outputLabel && (
         <details>
           <summary>
             Matching output &middot; line {tip.line} in this log
@@ -35,7 +46,6 @@ export default function Troubleshooting({
           <code>{tip.evidence}</code>
         </details>
       )}
-      {children}{" "}
       <button
         type="button"
         aria-expanded={!!preview}
@@ -58,6 +68,28 @@ export default function Troubleshooting({
           </button>
           <span role="status">{status}</span>
         </div>
+      )}
+    </>
+  );
+  return (
+    <div className="tip">
+      <strong>
+        {tip?.title || fallback?.[0] || "Hatch couldn't identify the cause"}
+      </strong>
+      <p>
+        {tip?.message ||
+          fallback?.[1] ||
+          "Check the project instructions before trying again. You can also prepare a report for the project owner."}
+      </p>
+      {children}
+      {outputLabel ? (
+        <details className="setupInfo">
+          <summary>{outputLabel}</summary>
+          <pre>{lines.join("\n")}</pre>
+          {support}
+        </details>
+      ) : (
+        support
       )}
     </div>
   );

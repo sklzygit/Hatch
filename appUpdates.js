@@ -93,3 +93,21 @@ export function updateSummary(results) {
     (attention ? " " + attention + " to review." : "")
   );
 }
+
+export function updateGroup(status) {
+  switch (status) {
+    case "available":
+    case "Update available":
+      return "Updates available";
+    case "updated":
+    case "current":
+    case "Up to date":
+      return "Up to date";
+    case "unlinked":
+      return "Set up checks";
+    case "unchecked":
+      return "Not checked yet";
+    default:
+      return "Needs attention";
+  }
+}

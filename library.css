@@ -1,0 +1,193 @@
+.libraryTitle,
+.tileTools,
+.tileFoot,
+.tileName span,
+.addLibrary summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.libraryTitle,
+.tileFoot {
+  justify-content: space-between;
+}
+.libraryTitle {
+  margin-bottom: 24px;
+}
+.libraryTitle h1 {
+  margin: 0;
+  font-size: 39px;
+}
+.addLibrary {
+  position: relative;
+}
+.addLibrary summary {
+  background: #ff7943;
+  color: #201710;
+  padding: 12px 16px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.addLibrary summary::marker {
+  content: "";
+}
+.addLibrary .panel {
+  position: absolute;
+  right: 0;
+  top: 105%;
+  width: 220px;
+  padding: 6px;
+  z-index: 4;
+  background: white;
+  box-shadow: 0 8px 25px #0003;
+}
+.dark .addLibrary .panel {
+  background: #282827;
+}
+.addLibrary button {
+  width: 100%;
+  justify-content: start;
+}
+.libraryTiles {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+}
+.libraryTiles.list {
+  grid-template-columns: 1fr;
+}
+.libraryTile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  border: 1px solid #8884;
+  border-radius: 15px;
+  background: #8881;
+  padding: 19px 19px 16px;
+  min-width: 0;
+}
+.dark .libraryTile {
+  background: #232322;
+}
+.tileIcon {
+  width: 53px;
+  height: 53px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #fff5,
+    0 4px 10px #0002;
+}
+.tileIcon svg {
+  width: 30px;
+  height: 30px;
+}
+.tileTools button {
+  padding: 6px;
+  background: transparent;
+}
+.tileTools button:hover,
+.tileFoot button:hover,
+.addLibrary button:hover {
+  background: #8884;
+}
+.tileTools [aria-pressed="true"] {
+  color: #ff864b;
+}
+.tileName,
+.tileFoot {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.tileName h2 {
+  margin: 17px 0 5px;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.tileName span,
+.tileFoot span {
+  font-size: 14px;
+  opacity: 0.78;
+}
+.tileName svg,
+.tileFoot svg {
+  width: 15px;
+  height: 15px;
+}
+.tileFoot {
+  border-top: 1px solid #8884;
+  padding-top: 13px;
+  margin-top: 20px;
+}
+.tileFoot span {
+  font-size: 13px;
+}
+.tileFoot button {
+  font-size: 14px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.tileFoot button:not(.primary) {
+  background: #8883;
+}
+.tileOptions {
+  overflow-wrap: anywhere;
+}
+.tileOptions > button {
+  margin: 6px 6px 6px 0;
+}
+@container (min-width:455px) {
+  .list .libraryTile {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+  }
+  .list .tileName {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .list .tileName h2 {
+    margin-top: 0;
+  }
+  .list .tileTools {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .list .tileFoot {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.removalNotice {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 3px 16px #0002;
+}
+.dark .removalNotice {
+  background: #333;
+  color: white;
+}
+.removalNotice span {
+  flex: 1;
+}
+
+.libraryTile:focus {
+  outline: 2px solid #ff7943;
+  outline-offset: 2px;
+}

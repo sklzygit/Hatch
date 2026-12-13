@@ -2,37 +2,102 @@
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { GitBranch, FolderOpen, ArrowRight, Bell } from "lucide-react";
 import mascot from "./brand/symbol.svg";
-import { hatchVersion } from "./diagnostics.js";
+import { repoSlug, suggestedProject, hatchVersion } from "./diagnostics.js";
 import { newerRelease } from "./projects.js";
 
-export function Welcome({ clone, open, sample, busy }) {
+export function Welcome({
+  check,
+  open,
+  find,
+  sample,
+  busy,
+  draft,
+  forget,
+  resume,
+}) {
+  const [link, type] = useState("");
+  const [error, fail] = useState(false);
+  const suggestion = suggestedProject(link);
+  function submit(e) {
+    e.preventDefault();
+    const slug = repoSlug(link);
+    if (!slug) {
+      fail(true);
+      e.currentTarget.elements.link.focus();
+      return;
+    }
+    check(slug);
+  }
   return (
     <div className="welcome">
-      <div className="welcomeHero">
-        <div>
-          <h1>What would you like to open?</h1>
-          <p>Hatch will guide you through setup.</p>
+      <img width="82" src={mascot} alt="" />
+      <h1>What would you like to open?</h1>
+      <p>Paste a GitHub link to find out if there’s a Windows app.</p>
+      <form className="welcomeLink" onSubmit={submit}>
+        <GitBranch />
+        <input
+          name="link"
+          aria-label="GitHub link"
+          aria-invalid={error}
+          aria-describedby="linkHint"
+          placeholder="https://github.com/owner/project"
+          value={link}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
+          onChange={(e) => {
+            type(e.target.value);
+            fail(false);
+          }}
+        />
+        <button className="primary" disabled={busy}>
+          Check link <ArrowRight />
+        </button>
+      </form>
+      <div id="linkHint" role="status">
+        {suggestion ? (
+          <button
+            disabled={busy}
+            onClick={() => {
+              fail(false);
+              type("https://github.com/" + suggestion);
+              check(suggestion);
+            }}
+          >
+            Check the latest release of {suggestion} <ArrowRight />
+          </button>
+        ) : error ? (
+          "Use the project’s main link, like https://github.com/owner/project."
+        ) : (
+          "No account needed. Nothing downloads until you choose."
+        )}
+      </div>
+      {draft && (
+        <div className="actions">
+          <strong>{draft}</strong>
+          <button onClick={resume} disabled={busy}>
+            Resume import <ArrowRight />
+          </button>
+          <button disabled={busy} onClick={forget}>
+            Forget
+          </button>
         </div>
-        <img src={mascot} alt="" />
-      </div>
+      )}
       <div className="welcomeActions">
-        <button className="panel" disabled={busy} onClick={clone}>
-          <GitBranch />
-          <strong>Import from GitHub</strong>
-          <span>Paste a link to a public project.</span>
-          <ArrowRight />
-        </button>
-        <button className="panel" disabled={busy} onClick={() => open()}>
+        <button disabled={busy} onClick={() => open()}>
           <FolderOpen />
-          <strong>Open a folder</strong>
-          <span>Use a project on this PC.</span>
-          <ArrowRight />
+          Open a folder
+        </button>
+        <button disabled={busy} onClick={find}>
+          Find installed apps <ArrowRight />
         </button>
       </div>
-      <p>Hatch asks before installing or running code.</p>
-      <button className="practiceLink" onClick={sample}>
-        Try a sample <ArrowRight />
-      </button>
+      <div className="learn">
+        New to GitHub?{" "}
+        <button disabled={busy} onClick={sample}>
+          Try an example <ArrowRight />
+        </button>
+      </div>
     </div>
   );
 }
@@ -68,7 +133,11 @@ export function Updates({ notifyUpdate }) {
       localStorage.lastUpdateTag = data.tag_name;
       localStorage.lastUpdateCheck = String(Date.now());
       set(data.tag_name);
-      say("Latest public release: " + data.tag_name);
+      say(
+        newerRelease(hatchVersion, data.tag_name)
+          ? "A new version is available."
+          : "Hatch is up to date.",
+      );
     } catch {
       say("Could not reach GitHub or verify the release. Try again later.");
     } finally {
@@ -86,11 +155,9 @@ export function Updates({ notifyUpdate }) {
     <details className="updates" open={available || undefined}>
       <summary>
         <Bell />
-        {available ? "Hatch " + latest + " available" : "Updates"}
+        {available ? "Hatch " + latest + " available" : "Hatch updates"}
       </summary>
-      <p>
-        Hatch {hatchVersion}. Checks contact GitHub. No automatic downloads.
-      </p>
+      <p>Hatch checks GitHub for new versions. You choose when to download.</p>
       <label className="rememberLaunch">
         <input
           type="checkbox"
@@ -100,7 +167,7 @@ export function Updates({ notifyUpdate }) {
             localStorage.checkUpdates = e.target.checked ? "yes" : "no";
           }}
         />
-        Check daily when Hatch opens
+        Check once a day when Hatch opens
       </label>
       <div className="actions">
         <button disabled={busy} onClick={check}>
@@ -124,7 +191,7 @@ export function Updates({ notifyUpdate }) {
           </button>
         )}
       </div>
-      <p role="status">{message}</p>
+      {message && <p role="status">{message}</p>}
     </details>
   );
 }

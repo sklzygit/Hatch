@@ -1,3 +1,11 @@
+import GitHubAccount, { AccountAvatar } from "./GitHubAccount.jsx";
+import SetupReview from "./SetupReview.jsx";
+import {
+  DownloadProvider,
+  DownloadStatus,
+  DownloadDialog,
+} from "./Downloads.jsx";
+import { useSavedApps } from "./useSavedApps.js";
 import EnvironmentSettings from "./EnvironmentSettings.jsx";
 import FirstRunProgress from "./FirstRunProgress.jsx";
 import Updates from "./Updates.jsx";
@@ -5,9 +13,14 @@ import Doctor from "./Doctor.jsx";
 import Apps from "./Apps.jsx";
 import { ProjectHelp } from "./Onboarding.jsx";
 import { Welcome, Updates as HatchUpdates } from "./Home.jsx";
-import { quickKey, approvedTarget, projectKind } from "./projects.js";
+import {
+  quickKey,
+  approvedTarget,
+  projectKind,
+  setupOutcome,
+} from "./projects.js";
 import ProjectTerminal from "./ProjectTerminal.jsx";
-import { hatchVersion, hint } from "./diagnostics.js";
+import { hatchVersion, hint, repoSlug } from "./diagnostics.js";
 import Troubleshooting from "./Troubleshooting.jsx";
 import {
   afterSetup,
@@ -296,7 +309,8 @@ function Install({
         >
           Review Python packages <ArrowRight />
         </button>
-      ) : report.pythonPackages?.manual ? (
+      ) : (!guided || guide.action === "launch") &&
+        report.pythonPackages?.manual ? (
         <p>{report.pythonPackages.manual}</p>
       ) : (
         !guided &&
@@ -317,7 +331,7 @@ function Install({
             : simulated
               ? "Preview install"
               : ready
-                ? report.launch?.desktop
+                ? guided || report.launch?.desktop
                   ? "Review download"
                   : "Review " + manager + " install"
                 : "Check Node.js and " + manager + " first"}
@@ -343,8 +357,10 @@ function Install({
               review: pip
                 ? "Review Python packages"
                 : retry
-                  ? "Review package retry"
-                  : "Review installation",
+                  ? "Try installing the packages again?"
+                  : choice || simulated
+                    ? "Review installation"
+                    : "Install project packages?",
               checking: "Checking the project…",
               scanFailed: "Installation finished, but the project check failed",
               running: pip
@@ -352,7 +368,7 @@ function Install({
                 : venv
                   ? "Creating .venv..."
                   : choice
-                    ? "Running WinGet..."
+                    ? "Installing the required tool…"
                     : "Installing packages...",
               complete: pip
                 ? "Python packages installed and checked"
@@ -362,68 +378,27 @@ function Install({
             }[state]
           }
         </h2>
-        <div className="location">
-          <FolderOpen />
-          {report.path}
-        </div>
+
+        <strong className="setupName">{report.name || report.path}</strong>
         {state === "review" ? (
-          <>
-            {!choice && !!report.missingPackages?.length && (
-              <p>
-                npm will check the existing installation and restore missing
-                packages. It may also change other dependencies and the
-                lockfile.
-              </p>
-            )}
-            {retry && (
-              <p>
-                Check for partial changes before continuing. Hatch still needs
-                these packages.
-              </p>
-            )}
-            {!choice && corepack && (
-              <p>
-                Approving this step lets Corepack download and run{" "}
-                {packages.split(" ")[1]} for this project. Review the version
-                and project configuration first.
-              </p>
-            )}
-            {pip ? (
-              <>
-                <p>From requirements.txt</p>
-                <pre>{choice.packages.join("\n")}</pre>
-                <details>
-                  <summary>Commands</summary>
-                  <pre>{command}</pre>
-                </details>
-              </>
-            ) : (
-              <pre>$ {command}</pre>
-            )}
-            <p>
-              {pip
-                ? "Hatch will run this project’s .venv Python to install prebuilt packages from PyPI, then check for dependency conflicts. Packages may change existing versions and can run code. Only continue if you trust the environment and packages."
-                : venv
-                  ? "Create a new .venv folder using Python on PATH. Existing folders are never overwritten. No project dependencies will be installed."
-                  : choice
-                    ? "WinGet will download " +
-                      choice.packageId +
-                      " and run its installer on this PC. It can change PATH and may request administrator permission. Stopping WinGet may leave the installer running. Review any Windows prompts and restart Hatch afterwards."
-                    : simulated
-                      ? "This walkthrough uses sample data. Nothing will be installed."
-                      : "Only approve a project and configuration you trust. " +
-                        manager +
-                        " can download code, update project files and create a lockfile. Installation scripts are skipped. Packages may need additional setup."}
-            </p>
-          </>
+          <SetupReview
+            report={report}
+            command={command}
+            choice={choice}
+            manager={manager}
+            corepack={corepack}
+            simulated={simulated}
+            retry={retry}
+          />
         ) : (
           <>
             {running && (
               <>
                 <progress aria-label="Installation in progress" />
                 <p role="status">
-                  {lines.length} updates received. The installer is still
-                  working.
+                  {choice && !venv && !pip
+                    ? "Check for a Windows setup prompt."
+                    : "This can take a few minutes. Leave Hatch open."}
                 </p>
               </>
             )}
@@ -435,25 +410,39 @@ function Install({
               <>
                 {state === "partial" ? (
                   <p role="status">
-                    Hatch found package files, but installation stopped early.
-                    Check the output and the project’s setup instructions before
-                    launching. Nothing was restarted.
+                    Setup stopped after downloading some files. Check the
+                    project instructions before starting the app.
                   </p>
                 ) : state === "failed" ? (
-                  <Troubleshooting stage="Setup" lines={lines} />
+                  <Troubleshooting
+                    stage="Setup"
+                    lines={lines}
+                    outputLabel="Installation output and support"
+                  />
                 ) : (
                   <p>
-                    Check the project folder again before installing anything
-                    else.
+                    Retry the check to see what’s ready. Hatch won’t install
+                    anything again.
                   </p>
                 )}
                 {scanError && (
-                  <p role="alert">Could not scan this folder. {scanError}</p>
+                  <>
+                    <p role="alert">
+                      Hatch couldn’t check this folder. Make sure it’s still
+                      available.
+                    </p>
+                    <details>
+                      <summary>Project check error</summary>
+                      <pre>{scanError}</pre>
+                    </details>
+                  </>
                 )}
-                <details>
-                  <summary>Installation output</summary>
-                  <pre>{lines.join("\n")}</pre>
-                </details>
+                {state !== "failed" && (
+                  <details>
+                    <summary>Installation output</summary>
+                    <pre>{lines.join("\n")}</pre>
+                  </details>
+                )}
               </>
             ) : next ? (
               <>
@@ -467,15 +456,21 @@ function Install({
                 </details>
               </>
             ) : (
-              <pre ref={log} role="log">
-                {lines.join("\n")}
-              </pre>
+              <details className="setupInfo">
+                <summary>Installation output</summary>
+                <pre ref={log} role="log">
+                  {lines.join("\n")}
+                </pre>
+              </details>
             )}
           </>
         )}
         <div className="choices">
           {!running && !checking && (
-            <button onClick={() => dialog.current.close()}>
+            <button
+              className={guided && next && !next.action ? "primary" : undefined}
+              onClick={() => dialog.current.close()}
+            >
               {state === "review"
                 ? "Cancel"
                 : state === "complete" && !simulated
@@ -483,7 +478,7 @@ function Install({
                     ? guided && guide.action === "settings"
                       ? "Continue to settings"
                       : "Back to setup"
-                    : "Back to Doctor"
+                    : "Back to Help"
                   : "Close"}
             </button>
           )}
@@ -492,7 +487,7 @@ function Install({
               {state === "scanFailed"
                 ? "Retry project check"
                 : retryable
-                  ? "Rescan and review retry"
+                  ? "Check before retrying"
                   : "Check what still needs setup"}
             </button>
           )}
@@ -534,8 +529,31 @@ function Install({
   );
 }
 function App() {
+  const findOnOpen = React.useRef(false);
   const locateApp = React.useRef(null);
   const cloneDialog = React.useRef(null);
+  const [draft, setDraft] = useState(() => {
+    const saved = localStorage.getItem("pendingSource");
+    return saved && repoSlug("https://github.com/" + saved) === saved
+      ? saved
+      : "";
+  });
+  function rememberSource(value) {
+    if (value) localStorage.setItem("pendingSource", value);
+    else localStorage.removeItem("pendingSource");
+    setDraft(value);
+  }
+  const repoPicker = React.useRef(null);
+  const [profile, setProfile] = useState(null);
+  const login = profile?.login;
+  React.useEffect(() => {
+    if (isTauri())
+      invoke("github_profile")
+        .then((data) => {
+          if (data?.login) setProfile(data);
+        })
+        .catch(() => {});
+  }, []);
   const folderRequest = React.useRef(null);
   const [external, setExternal] = useState("");
   const requestFolder = React.useCallback((folder) => {
@@ -553,6 +571,26 @@ function App() {
   const [downloadSource, suggestSource] = useState(null);
   const [library, show] = useState(true);
 
+  const [revealApp, reveal] = useState(null);
+  const savedApps = useSavedApps(library);
+  const [appFilter, filterApp] = useState("");
+  const [lastRemoved, setLastRemoved] = React.useState(null);
+  const count = projects.length + savedApps.apps.length;
+  function manage(app, locate = false) {
+    locateApp.current = locate ? app.path : null;
+    filterApp(locate ? "" : app.path);
+    show("apps");
+    see(false);
+    alert("");
+  }
+  async function launchSaved(app) {
+    try {
+      await savedApps.launch(app.path);
+      alert("Asked Windows to open " + app.name + ".");
+    } catch (e) {
+      alert(String(e));
+    }
+  }
   const [running, see] = useState(false);
   const runs = useRuns(running);
   function finishFirstRun(path) {
@@ -562,7 +600,15 @@ function App() {
       );
   }
   const started = (path) => {
-    finishFirstRun(path);
+    const latest = loadProjects();
+    if (latest.some((p) => p.path === path))
+      save(
+        latest.map((p) =>
+          p.path === path
+            ? { ...p, firstRun: false, lastLaunch: Date.now() }
+            : p,
+        ),
+      );
     runs.select(path.toLowerCase());
     see(true);
     show(false);
@@ -584,6 +630,7 @@ function App() {
     };
   }, []);
   function save(next) {
+    setLastRemoved(!next.length && count === 1 ? projects[0] : null);
     for (const project of projects) {
       if (
         !next.some((p) => p.path.toLowerCase() === project.path.toLowerCase())
@@ -620,7 +667,7 @@ function App() {
     show(false);
     alert("");
   }
-  const favourites = projects.filter((p) => p.pinned);
+  const favourites = [...projects, ...savedApps.rows].filter((p) => p.pinned);
   async function quickStart(path, reviewOnly = false) {
     if (busy) return;
     wait(true);
@@ -721,6 +768,10 @@ function App() {
   }
   const recoverProject = (path) => open(path, true, false, null, true);
   const [dark, setDark] = useState(localStorage.theme === "dark");
+  function changeTheme(next) {
+    localStorage.theme = next ? "dark" : "light";
+    setDark(next);
+  }
   const n = r.steps.length;
   const sample = r.path === demo.path;
   const launchButton = React.useRef(null);
@@ -729,6 +780,9 @@ function App() {
   const guided = !!source && plan && !sample;
   const [pythonReview, markPython] = useState(null);
   const reviewedPython = (command) => markPython({ path: r.path, command });
+  const outcome = guided
+    ? setupOutcome(r, localStorage.getItem("launch:" + r.path.toLowerCase()))
+    : null;
   const guide = guided
     ? firstRunGuide(
         r,
@@ -737,7 +791,8 @@ function App() {
       )
     : nextStep(r, sample);
   const [updateAvailable, notifyUpdate] = useState(false);
-  const welcome = library === true && !projects.length;
+  const welcome =
+    library === true && !count && !savedApps.loading && !savedApps.error;
   const settings = React.useRef(null);
   const [hideOnClose, hide] = useState(localStorage.hideOnClose === "yes");
   const [trayRestart, requestRestart] = useState(null);
@@ -771,9 +826,8 @@ function App() {
         <strong>
           <img width="144" src={logo} alt="Hatch" />
         </strong>
-        {!welcome && (
+        {!welcome && library !== true && (
           <>
-            {" "}
             <button className="primary" disabled={busy} onClick={() => open()}>
               <Plus />
               Open project
@@ -798,18 +852,19 @@ function App() {
           }}
         >
           <LibraryBig />
-          Library{!!projects.length && <b>{projects.length}</b>}
+          Library{!!count && <b>{count}</b>}
         </button>
         <button
           className={library === "apps" ? "active" : ""}
           onClick={() => {
+            filterApp("");
             show("apps");
             see(false);
             alert("");
           }}
         >
           <AppWindow />
-          Apps
+          Installed apps
         </button>
         {(!sample || (!running && !library)) && (
           <>
@@ -830,20 +885,22 @@ function App() {
             </button>
           </>
         )}
-        <button
-          className={running ? "active" : ""}
-          onClick={() => {
-            see(true);
-            show(false);
-            alert("");
-          }}
-        >
-          <Activity />
-          Processes
-          {runs.items.some((x) => x.status === "Running") && (
-            <b>{runs.items.filter((x) => x.status === "Running").length}</b>
-          )}
-        </button>
+        {(!welcome || runs.items.length > 0) && (
+          <button
+            className={running ? "active" : ""}
+            onClick={() => {
+              see(true);
+              show(false);
+              alert("");
+            }}
+          >
+            <Activity />
+            Running
+            {runs.items.some((x) => x.status === "Running") && (
+              <b>{runs.items.filter((x) => x.status === "Running").length}</b>
+            )}
+          </button>
+        )}
         <button
           className={library === "updates" ? "active" : ""}
           disabled={busy}
@@ -866,7 +923,7 @@ function App() {
           }}
         >
           <Stethoscope />
-          Hatch Doctor
+          Help
         </button>
         {!!favourites.length && (
           <div className="favourites">
@@ -875,13 +932,17 @@ function App() {
               const session = runningSession(p, runs.items);
               return (
                 <button
-                  key={p.path}
-                  disabled={busy}
+                  key={(p.app ? "app:" : "project:") + p.path}
+                  disabled={busy || !!savedApps.opening}
                   title={p.path}
                   onClick={() =>
-                    session
-                      ? viewSession(session)
-                      : open(p.path, true, false, null, true)
+                    p.app
+                      ? p.ready
+                        ? launchSaved(p)
+                        : manage(p, true)
+                      : session
+                        ? viewSession(session)
+                        : open(p.path, true, false, null, true)
                   }
                 >
                   <Star fill="currentColor" />
@@ -910,15 +971,44 @@ function App() {
                 <span className="clip">{x.split(/[\\/]/).pop()}</span>
               </button>
             ))}
-        <button
-          className="feedback"
-          onClick={() => settings.current.showModal()}
-        >
-          <Settings />
-          Settings{updateAvailable && <b>Update</b>}
-        </button>
+        <div className="sidebarBottom">
+          <button
+            disabled={busy}
+            className={library === "github" ? "active" : ""}
+            title={login || "Sign in with GitHub"}
+            onClick={() => {
+              show("github");
+              see(false);
+              alert("");
+            }}
+          >
+            <AccountAvatar profile={profile} />
+            <span className="clip">{login ? "@" + login : "Sign in"}</span>
+          </button>
+          <button onClick={() => settings.current.showModal()}>
+            <Settings />
+            Settings{updateAvailable && <b>Update</b>}
+          </button>
+        </div>
       </aside>
       <main className={dark ? "dark" : ""}>
+        <DownloadDialog
+          checkRelease={(slug) => repoPicker.current({ slug, private: false })}
+          openLibrary={(path) => {
+            alert("");
+            see(false);
+            show(true);
+            reveal(path);
+          }}
+          savedApps={savedApps}
+          openApps={(source) => {
+            suggestSource(source);
+            filterApp("");
+            show("apps");
+            see(false);
+            alert("");
+          }}
+        />
         {launchReview && (
           <Launch
             report={launchReview}
@@ -985,13 +1075,9 @@ function App() {
           </div>
         </dialog>
         <Clone
-          openApps={(source) => {
-            suggestSource(source);
-            cloneDialog.current.close();
-            show("apps");
-            see(false);
-            alert("");
-          }}
+          draft={draft}
+          rememberSource={rememberSource}
+          repoPicker={repoPicker}
           openFolder={requestFolder}
           dialog={cloneDialog}
           finish={(folder, slug) => open(folder, false, true, slug)}
@@ -1060,6 +1146,18 @@ function App() {
         </dialog>
         <dialog ref={settings} className="settingsPanel" aria-label="Settings">
           <h2>Settings</h2>
+          <div className="themeChoice" role="group" aria-label="Appearance">
+            <strong>Appearance</strong>
+            <button aria-pressed={!dark} onClick={() => changeTheme(false)}>
+              <Sun />
+              Light
+            </button>
+            <button aria-pressed={dark} onClick={() => changeTheme(true)}>
+              <Moon />
+              Dark
+            </button>
+          </div>
+
           <label className="rememberLaunch">
             <input
               type="checkbox"
@@ -1069,17 +1167,17 @@ function App() {
                 hide(e.target.checked);
               }}
             />
-            Keep Hatch in the tray when I close the window
+            Keep Hatch running when I close the window
           </label>
           <p>
             {hideOnClose
-              ? "Closing the window keeps projects running. Right-click Hatch in the tray to quit."
-              : "Closing Hatch stops the projects it started. Use Hide in tray to keep them running."}{" "}
-            Apps launched from Apps stay open.
+              ? "Projects keep running. To quit, right-click Hatch in the system tray."
+              : "Closing Hatch stops running projects. Choose Hide in tray to keep them running."}{" "}
+            Installed apps stay open.
           </p>
           <HatchUpdates notifyUpdate={notifyUpdate} />
           <details>
-            <summary>Open by folder path</summary>{" "}
+            <summary>Open a folder by path</summary>{" "}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1093,48 +1191,19 @@ function App() {
                 value={path}
                 onChange={(e) => input(e.target.value)}
               />
-              <button aria-label="Scan folder" disabled={busy}>
+              <button aria-label="Scan folder" disabled={busy || !path.trim()}>
                 <ArrowRight />
               </button>
             </form>
           </details>
-          <button
-            onClick={() => {
-              settings.current.close();
-              set(demo);
-              navigate(false);
-            }}
-          >
-            <Box />
-            Sample project
-          </button>
-          <button
-            title="Open GitHub feedback forms in your browser"
-            onClick={async () => {
-              if (!isTauri()) {
-                window.open(
-                  "https://github.com/sklzygit/Hatch/issues/new/choose",
-                  "_blank",
-                  "noopener,noreferrer",
-                );
-                return;
-              }
-              try {
-                await invoke("open_feedback");
-              } catch {
-                alert(
-                  "Visit github.com/sklzygit/Hatch/issues/new/choose to leave feedback.",
-                );
-              }
-            }}
-          >
-            <MessageSquare />
-            Give feedback
-          </button>
-
           <div className="choices">
             <small>Hatch {hatchVersion}</small>
-            <button onClick={() => settings.current.close()}>Close</button>
+            <button
+              className="primary"
+              onClick={() => settings.current.close()}
+            >
+              Done
+            </button>
           </div>
         </dialog>
         {trayRestart && (
@@ -1154,6 +1223,7 @@ function App() {
           />
         )}
         <header>
+          <DownloadStatus />
           <button
             className="trayHide"
             title="Keep running in the system tray"
@@ -1167,20 +1237,47 @@ function App() {
           <button
             aria-label={dark ? "Light mode" : "Dark mode"}
             title={dark ? "Light mode" : "Dark mode"}
-            onClick={() => {
-              localStorage.theme = dark ? "light" : "dark";
-              setDark(!dark);
-            }}
+            onClick={() => changeTheme(!dark)}
           >
             {dark ? <Sun /> : <Moon />}
           </button>
         </header>
         <section>
+          {(savedApps.removed || savedApps.editError) && (
+            <article className="removalNotice" role="status">
+              <span>
+                {savedApps.editError ||
+                  savedApps.removed.name +
+                    " removed from Hatch. Files kept on this PC."}
+              </span>
+              {savedApps.removed && (
+                <button
+                  disabled={savedApps.editing || !!savedApps.opening}
+                  onClick={() =>
+                    savedApps.changeShortcut(savedApps.removed, true)
+                  }
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                disabled={savedApps.editing}
+                onClick={savedApps.dismissRemoval}
+              >
+                Dismiss
+              </button>
+            </article>
+          )}
           {(busy || error) && (
             <article role="status">{busy ? "Opening project…" : error}</article>
           )}
           {running ? (
             <Running
+              library={() => {
+                see(false);
+                show(true);
+                alert("");
+              }}
               recover={(path, area) =>
                 open(path, true, false, null, true, area)
               }
@@ -1189,8 +1286,21 @@ function App() {
               runs={runs}
               started={started}
             />
+          ) : library === "github" ? (
+            <GitHubAccount
+              profile={profile}
+              setProfile={setProfile}
+              back={() => show(true)}
+              pick={(repo) => repoPicker.current(repo)}
+            />
           ) : library === "updates" ? (
             <Updates
+              locate={(app) => manage(app, true)}
+              library={() => {
+                see(false);
+                show(true);
+                alert("");
+              }}
               projects={projects}
               sessions={runs.items}
               save={save}
@@ -1199,11 +1309,48 @@ function App() {
             />
           ) : library === "doctor" ? (
             <Doctor
+              resources={
+                <div className="helpLinks">
+                  <button
+                    onClick={() => {
+                      set(demo);
+                      navigate(true);
+                    }}
+                  >
+                    <Box />
+                    Try a sample project
+                  </button>
+                  <button
+                    title="Open GitHub feedback forms in your browser"
+                    onClick={async () => {
+                      if (!isTauri()) {
+                        window.open(
+                          "https://github.com/sklzygit/Hatch/issues/new/choose",
+                          "_blank",
+                          "noopener,noreferrer",
+                        );
+                        return;
+                      }
+                      try {
+                        await invoke("open_feedback");
+                      } catch {
+                        alert(
+                          "Visit github.com/sklzygit/Hatch/issues/new/choose to leave feedback.",
+                        );
+                      }
+                    }}
+                  >
+                    <MessageSquare />
+                    Give feedback
+                  </button>
+                </div>
+              }
               projects={projects}
               open={open}
               Install={Install}
               apps={(path) => {
                 locateApp.current = path;
+                filterApp("");
                 show("apps");
               }}
               onChecked={(data) => save(record(projects, data))}
@@ -1216,22 +1363,64 @@ function App() {
             />
           ) : library === "apps" ? (
             <Apps
+              key={appFilter}
+              saved={savedApps}
+              filter={appFilter}
               locateApp={locateApp}
+              findOnOpen={findOnOpen}
               suggestion={downloadSource}
               dismiss={() => suggestSource(null)}
             />
-          ) : library && !projects.length ? (
-            <Welcome
-              busy={busy}
-              open={open}
-              clone={() => cloneDialog.current.showModal()}
-              sample={() => {
-                set(demo);
-                navigate(false);
-              }}
-            />
+          ) : library && !count && savedApps.loading ? (
+            <p role="status">Loading library…</p>
+          ) : welcome ? (
+            <>
+              {" "}
+              {lastRemoved && (
+                <article role="status">
+                  Removed {lastRemoved.name} from the library.{" "}
+                  <button onClick={() => save([lastRemoved])}>Undo</button>
+                </article>
+              )}
+              <Welcome
+                busy={busy}
+                open={open}
+                check={(slug) => repoPicker.current({ slug, private: false })}
+                draft={draft}
+                forget={() => rememberSource("")}
+                resume={() =>
+                  repoPicker.current({
+                    slug: draft,
+                    private: false,
+                    resuming: true,
+                  })
+                }
+                find={() => {
+                  findOnOpen.current = true;
+                  filterApp("");
+                  alert("");
+                  show("apps");
+                }}
+                sample={() => {
+                  set(demo);
+                  navigate(true);
+                }}
+              />
+            </>
           ) : library ? (
             <Library
+              revealApp={revealApp}
+              reveal={reveal}
+              importRepo={() => cloneDialog.current.showModal()}
+              findApps={() => {
+                findOnOpen.current = true;
+                filterApp("");
+                alert("");
+                show("apps");
+              }}
+              saved={savedApps}
+              manage={manage}
+              launch={launchSaved}
               quickStart={quickStart}
               viewSession={viewSession}
               review={(path) => quickStart(path, true)}
@@ -1247,7 +1436,11 @@ function App() {
               <div className="hero">
                 <img className="stack" src={mascot} alt="" />
                 <small>
-                  {sample ? "DEMO WORKSPACE" : projectKind(r).toUpperCase()}
+                  {sample
+                    ? "DEMO WORKSPACE"
+                    : guided
+                      ? "PROJECT SETUP"
+                      : projectKind(r).toUpperCase()}
                 </small>
                 <h1 title={r.path} className="clip">
                   {r.name || r.path}
@@ -1277,7 +1470,7 @@ function App() {
                   Opens in your browser on this PC.
                 </p>
               )}
-              {r.tags.includes("Electron") && (
+              {!guided && r.tags.includes("Electron") && (
                 <p className="desktopNotice">
                   Electron may require a separate runtime download. Hatch skips
                   install scripts. Check the project instructions if the desktop
@@ -1290,38 +1483,36 @@ function App() {
                   minutes.
                 </p>
               )}
-              {!!r.missingPackages?.length && (
+              {!guided && !!r.missingPackages?.length && (
                 <p role="alert">
-                  Hatch Doctor couldn’t find {r.missingPackages.join(", ")}.
-                  Review the project instructions before starting.
+                  Hatch couldn’t find {r.missingPackages.join(", ")}. Review the
+                  project instructions before starting.
                 </p>
               )}
-              <div className="heading">
-                <h2>
-                  {guided
-                    ? "First run"
-                    : plan
-                      ? "Setup plan"
-                      : "Project status"}
-                </h2>
-                {!guided && !sample && (
-                  <ProjectTerminal key={"terminal:" + r.path} path={r.path} />
-                )}
-                {!busy && !sample && !plan && (
-                  <Launch
-                    onRescan={recoverProject}
-                    key={"launch:" + r.path}
-                    report={r}
-                    started={started}
-                  />
-                )}
-                {!sample && (
-                  <button onClick={() => open(r.path, true)} disabled={busy}>
-                    <RefreshCw />
-                    Rescan
-                  </button>
-                )}
-              </div>
+              {guided ? (
+                outcome && <p className="setupOutcome">{outcome}</p>
+              ) : (
+                <div className="heading">
+                  <h2>{plan ? "Setup plan" : "Project status"}</h2>
+                  {!sample && (
+                    <ProjectTerminal key={"terminal:" + r.path} path={r.path} />
+                  )}
+                  {!busy && !sample && !plan && (
+                    <Launch
+                      onRescan={recoverProject}
+                      key={"launch:" + r.path}
+                      report={r}
+                      started={started}
+                    />
+                  )}
+                  {!sample && (
+                    <button onClick={() => open(r.path, true)} disabled={busy}>
+                      <RefreshCw />
+                      Rescan
+                    </button>
+                  )}
+                </div>
+              )}
               {plan ? (
                 <>
                   <div className="panel setupGuide">
@@ -1350,6 +1541,14 @@ function App() {
                         </p>
                       )}
                     </div>
+                    {guided &&
+                      guide.action === "packages" &&
+                      r.tags.includes("Electron") && (
+                        <p>
+                          Some desktop apps need extra setup after this
+                          download.
+                        </p>
+                      )}
                     {guide.picker && !busy && (
                       <button
                         className="primary"
@@ -1382,6 +1581,7 @@ function App() {
                       <Launch
                         onRescan={recoverProject}
                         trigger={launchButton}
+                        guided={guided}
                         key={"start:" + r.path}
                         report={r}
                         started={started}
@@ -1401,10 +1601,18 @@ function App() {
                         {typeof source === "string" &&
                           (!guide.action ||
                             guide.action === "instructions" ||
-                            guide.action === "manual") && (
-                            <ProjectHelp slug={source} />
+                            guide.action === "manual" ||
+                            guide.action === "settings") && (
+                            <ProjectHelp slug={source} instructionsOnly />
                           )}
                         <div className="firstRunFooter">
+                          <button
+                            disabled={busy}
+                            onClick={() => open(r.path, true)}
+                          >
+                            <RefreshCw />
+                            Check again
+                          </button>
                           <button onClick={() => show(true)}>
                             Finish later
                           </button>
@@ -1437,6 +1645,14 @@ function App() {
                       <button onClick={() => update(demo)}>Try again</button>
                     )}
                   </div>
+                  {guided &&
+                    !!r.missingPackages?.length &&
+                    guide.action !== "packages" && (
+                      <details className="setupChecklist">
+                        <summary>Missing packages</summary>
+                        <p>{r.missingPackages.join(", ")}</p>
+                      </details>
+                    )}
                   {n > 0 && (
                     <details className="setupChecklist">
                       <summary>Setup order and commands ({n})</summary>
@@ -1517,7 +1733,7 @@ function App() {
                   </div>
                 </>
               )}
-              {r.runtimes?.length > 0 && (
+              {(!guided || guide.picker) && r.runtimes?.length > 0 && (
                 <details ref={toolPicker} className="setupChecklist runtimes">
                   <summary>Choose project tools</summary>
                   <p>
@@ -1561,7 +1777,7 @@ function App() {
                   ))}
                 </details>
               )}
-              {r.suggestions?.length > 0 && (
+              {!guided && r.suggestions?.length > 0 && (
                 <details className="setupChecklist">
                   <summary>
                     Other tools this project may use ({r.suggestions.length})
@@ -1584,4 +1800,8 @@ function App() {
     </>
   );
 }
-createRoot(document.querySelector("#root")).render(<App />);
+createRoot(document.querySelector("#root")).render(
+  <DownloadProvider>
+    <App />
+  </DownloadProvider>,
+);

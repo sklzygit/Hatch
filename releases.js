@@ -16,6 +16,11 @@ function describeDownload(name, kind, ext) {
       label: "Portable ZIP",
       hint: "Extract the whole folder before opening the program.",
     };
+  if (/\.(7z|zip|rar)\.exe$/i.test(name))
+    return {
+      label: "Self-extracting archive",
+      hint: "This file unpacks other files. Follow the project instructions to find the app inside.",
+    };
   if (portable && ext === "exe")
     return {
       label: "Portable EXE",
@@ -87,7 +92,7 @@ function assetFor(slug, tag, asset, arch) {
   const x64 = /x86[-_]64|x64|amd64|win64|64[-_]?bit/i.test(name);
   if (
     (ARM && x64) ||
-    /(^|[._-])(i[3-6]86|x86(?![-_]64)|win32|ia32|armv7|32[-_]?bit)([._-]|$)/i.test(
+    /(^|[._-])(i[3-6]86|386|x86(?![-_]64)|win32|ia32|armv7|32[-_]?bit)([._-]|$)/i.test(
       name,
     )
   )
@@ -95,7 +100,10 @@ function assetFor(slug, tag, asset, arch) {
   const cpu = ARM ? "arm64" : x64 ? "x64" : null;
   if (cpu && arch && cpu !== arch) return;
   if (ext === "zip" && !/win(?:dows|64)?[._-]|portable/i.test(name)) return;
-  const setup = ext === "exe" && /setup|installer/i.test(name);
+  const setup =
+    ext === "exe" &&
+    !/\.(7z|zip|rar)\.exe$/i.test(name) &&
+    /setup|installer/i.test(name);
   const kind = setup ? "Windows installer" : formats[ext];
   const score =
     (cpu && arch ? 10 : 0) +
@@ -136,14 +144,13 @@ export function fileChoice(plan) {
     };
   let warning = "Check the author's instructions before choosing a file.";
   if (files.some((f) => /user[-_.]?setup/i.test(f.name)))
-    warning =
-      "For your own Windows account, look for the installer marked for your account.";
+    warning = "Choose the account installer if only you need the app.";
   else if (
     files.some((f) => f.kind === "Windows installer") &&
     files.some((f) => f.kind === "ZIP archive")
   )
     warning =
-      "Choose an installer for guided setup or a ZIP to extract the files yourself.";
+      "Choose an installer for guided setup or a ZIP to unpack the files.";
   else if (files.some((f) => /(?:^|[-_.])cli[-_.]/i.test(f.name)))
     warning = "Choose a command-line file only if you want to use a terminal.";
   return { initial: "", warning };
@@ -173,12 +180,20 @@ export function releasePlan(slug, release, arch) {
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   const best = files[0];
+  // Same installer in two packaging formats. Keep the MSI as an alternative.
+  const second = files[1];
+  const pairedInstaller =
+    best?.kind === "Windows installer" &&
+    /\.exe$/i.test(best.name) &&
+    second?.name.toLowerCase() ===
+      best.name.slice(0, -4).toLowerCase() + ".msi" &&
+    best.score !== files[2]?.score;
   const state = !best
     ? "manual"
     : arch &&
         best.cpu === arch &&
         best.score >= 14 &&
-        best.score !== files[1]?.score
+        (best.score !== second?.score || pairedInstaller)
       ? "match"
       : "review";
   return { tag, files, state, arch };
@@ -213,6 +228,43 @@ export function sourceGuide(description, readme) {
     kind,
     anchor: section?.toLowerCase().replaceAll(" ", "-") || "readme",
     section,
+    library: /\b(?:python|javascript|typescript|rust|java|go) library\b/i.test(
+      String(description || ""),
+    ),
+  };
+}
+
+export function sourcePreview(plan, guide, tools) {
+  if (plan.files.length || plan.state === "offline") return null;
+  const missing = tools.filter(([, found]) => !found).map(([name]) => name);
+  const app = guide.target === "desktop" || guide.target === "browser";
+  const python = guide.target === "python";
+  const needsGit = missing.includes("Git");
+  const canScan = app || python;
+  const requirements = needsGit
+    ? "Hatch needs Git to save this project."
+    : canScan && missing.length
+      ? "Hatch couldn’t find " + missing.join(", ") + " on this PC."
+      : "";
+  const text =
+    guide.target === "desktop"
+      ? "This project needs to be built first. If setup succeeds, it should open in its own window."
+      : guide.target === "browser"
+        ? "After setup, this should run in your browser on this PC."
+        : python
+          ? "Hatch can check the Python files. The project may run in a terminal without opening a window."
+          : guide.kind?.startsWith("A command-line tool")
+            ? "This runs in a terminal. Check the instructions for the command to use."
+            : guide.kind === "A tool for AI assistants"
+              ? "This connects to an AI assistant. Follow the project’s instructions to configure it."
+              : guide.next ||
+                "Hatch can’t tell how to start this project yet. Check the author’s instructions first.";
+  return {
+    canScan,
+    needsGit,
+    title: guide.kind || "Check the project instructions",
+    text,
+    requirements,
   };
 }
 
@@ -338,7 +390,13 @@ export function projectGuide(guide, files, pkg) {
   const has = (key) =>
     typeof pkg?.dependencies?.[key] === "string" ||
     typeof pkg?.devDependencies?.[key] === "string";
-  const hint = (kind, next, reason) => ({ ...guide, kind, next, reason });
+  const hint = (kind, next, reason, target) => ({
+    ...guide,
+    kind,
+    next,
+    reason,
+    target,
+  });
   if (
     names.has("tauri.conf.json") ||
     (names.has("src-tauri") &&
@@ -353,14 +411,16 @@ export function projectGuide(guide, files, pkg) {
       "Likely a desktop app",
       "Expect a separate window after setup. Building it may take a few minutes.",
       "Hatch found a desktop launch command or Tauri project files.",
+      "desktop",
     );
   }
   if (guide.kind) return guide;
   if (names.has("streamlit_app.py") || names.has("manage.py"))
     return hint(
       "Likely a Python web app",
-      "Follow the project’s Python setup instructions, then open the local address in Processes.",
+      "Follow the project’s Python setup instructions, then open the local address in Running.",
       "Hatch will check the Python entry point after import.",
+      "browser",
     );
   if (
     typeof pkg?.bin === "string" ||
@@ -382,9 +442,70 @@ export function projectGuide(guide, files, pkg) {
   if (scripts.some(webCommand)) {
     return hint(
       "Likely a web app",
-      "After setup, start the project and choose Open in browser in Processes.",
+      "After setup, start the project and choose Open in browser in Running.",
       "A start command in package.json launches a local web server.",
+      "browser",
     );
   }
+  if (guide.library)
+    return hint(
+      "Likely a developer library",
+      "Other projects use this code. It may have no app window to open.",
+      "The project describes itself as a library.",
+    );
+  if (names.has("app.py") || names.has("main.py"))
+    return hint(
+      "Likely a Python program",
+      "Check Python setup before starting.",
+      "Hatch found a common Python entry point.",
+      "python",
+    );
   return guide;
+}
+
+export function downloadAction(file) {
+  if (/\.zip$/i.test(file.name)) return "extract";
+  if (
+    /\.msi$/i.test(file.name) ||
+    (/\.exe$/i.test(file.name) && file.kind === "Windows installer")
+  )
+    return "setup";
+  return /\.exe$/i.test(file.name) && file.label === "Portable EXE"
+    ? "portable"
+    : null;
+}
+export function installedCandidates(before, after, slug) {
+  const simple = (s) =>
+    s
+      .toLowerCase()
+      .replaceAll("+", "plus")
+      .replace(/[^a-z0-9]/g, "");
+  const key = simple(slug.split("/").pop());
+  const old = new Set(before.map((s) => s.toLowerCase()));
+  return after.filter((path) => {
+    const name = simple(
+      path
+        .split("\\")
+        .pop()
+        .replace(/\.exe$/i, ""),
+    );
+    return (
+      !!key &&
+      !/^(unins|setup|update|crash)|(?:uninstall|installer|setup|updater?|helper|crashreporter)$/.test(
+        name,
+      ) &&
+      (name === key ||
+        (!old.has(path.toLowerCase()) && key.length >= 3 && name.includes(key)))
+    );
+  });
+}
+
+export function suggestedProgram(programs, slug) {
+  const exact = installedCandidates(programs, programs, slug);
+  return exact.length === 1 ? exact[0] : null;
+}
+
+export function initialProgram(programs, slug, action) {
+  if (programs.length !== 1) return "";
+  return action === "portable" ? programs[0] : suggestedProgram(programs, slug) || "";
 }

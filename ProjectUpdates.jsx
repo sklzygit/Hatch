@@ -13,6 +13,7 @@ export default function ProjectUpdates({
   project,
   ref,
   invalidate,
+  onStatus,
   projects,
   sessions,
   save,
@@ -30,7 +31,7 @@ export default function ProjectUpdates({
   async function check(previous = null, approval = null) {
     wait(
       !previous
-        ? "Reading local Git history..."
+        ? "Checking your project…"
         : approval
           ? "Updating project..."
           : "Checking GitHub...",
@@ -111,6 +112,17 @@ export default function ProjectUpdates({
   }));
   const status = plan?.status;
   const blocked = !!plan?.local?.length;
+  const state = error
+    ? "failed"
+    : plan?.scanFailed || plan?.needsSetup
+      ? "setup"
+      : status === "available" && (blocked || running)
+        ? "paused"
+        : status || "unchecked";
+  const publish = () => onStatus?.("project:" + project.path, state);
+  React.useEffect(() => {
+    if (!busy && !dialog.current?.open) publish();
+  }, [busy, state, project.path, onStatus]);
   return (
     <>
       <button
@@ -123,26 +135,39 @@ export default function ProjectUpdates({
           check();
         }}
       >
-        <RefreshCw />
-        {(ref &&
-          (busy ||
-            (error
+        {!onStatus && <RefreshCw />}
+        {onStatus
+          ? busy
+            ? "Checking…"
+            : state === "failed"
               ? "Retry check"
-              : status === "available" && blocked
-                ? "Update paused"
-                : {
-                    available: "Review update",
-                    updated: "Updated",
-                    current: "Up to date",
-                    diverged: "Review changes",
-                    ahead: "Local commits",
-                  }[status]))) ||
-          "Check for updates"}
+              : state === "unchecked"
+                ? "Check for updates"
+                : state === "available"
+                  ? "Review update"
+                  : state === "paused"
+                    ? "Review issue"
+                    : "Details"
+          : (ref &&
+              (busy ||
+                (error
+                  ? "Retry check"
+                  : status === "available" && blocked
+                    ? "Update paused"
+                    : {
+                        available: "Review update",
+                        updated: "Updated",
+                        current: "Up to date",
+                        diverged: "Review changes",
+                        ahead: "Local commits",
+                      }[status]))) ||
+            "Check for updates"}
       </button>
       <dialog
         className="gitReview"
         aria-label="Project updates"
         ref={dialog}
+        onClose={publish}
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
@@ -151,13 +176,18 @@ export default function ProjectUpdates({
         <h2>{project.name} on GitHub</h2>
         {info && (
           <>
-            <p>
-              {info.slug} / {info.branch}
-            </p>
-            <small>{info.root}</small>
-            {status !== "updated" && (
-              <p>Current commit {info.head.slice(0, 8)}</p>
-            )}
+            <p>{info.slug}</p>
+            <details>
+              <summary>Project details</summary>
+              <p>{info.root}</p>
+              <p>Branch {info.branch}</p>
+              {status !== "updated" && (
+                <p>Current commit {info.head.slice(0, 8)}</p>
+              )}
+              {status === "available" && (
+                <p>Incoming commit {plan.target.slice(0, 8)}</p>
+              )}
+            </details>
             {running && status === "available" && (
               <p role="alert">
                 Stop running projects in this folder before updating.
@@ -170,8 +200,8 @@ export default function ProjectUpdates({
         {!busy && !error && info && !plan && (
           <>
             <p>
-              Check this branch on GitHub for changes. This refreshes Git
-              history without changing your project files.
+              Hatch will check GitHub for a newer version. Your project files
+              will stay unchanged.
             </p>
             <button className="primary" onClick={() => check(info)}>
               Check GitHub now
@@ -181,14 +211,14 @@ export default function ProjectUpdates({
         {status === "current" && <p>Your project is up to date.</p>}
         {status === "ahead" && (
           <p>
-            You have local commits and no incoming changes. Nothing was
-            uploaded.
+            Your copy has changes that aren’t on GitHub. There’s nothing new to
+            download.
           </p>
         )}
         {status === "diverged" && (
           <p>
-            Both copies have new commits. Use your Git client to combine them.
-            Hatch left your files alone.
+            Both you and the project owner made changes. Hatch can’t combine
+            them automatically. Your files are unchanged.
           </p>
         )}
         {blocked && (
@@ -221,23 +251,23 @@ export default function ProjectUpdates({
         )}
         {status === "available" && (
           <>
-            <h3>
-              {plan.count} incoming {plan.count === "1" ? "commit" : "commits"}
-            </h3>
-            {Number(plan.count) > 10 && (
-              <small>Showing the 10 most recent commits</small>
-            )}
-            <pre>{plan.commits}</pre>
             <details>
-              <summary>Changed files (up to 15)</summary>
+              <summary>
+                What’s changing ({plan.count}{" "}
+                {String(plan.count) === "1" ? "change" : "changes"})
+              </summary>
+              {Number(plan.count) > 10 && (
+                <small>Showing the 10 most recent changes</small>
+              )}
+              <pre>{plan.commits}</pre>
+              <small>Changed files (up to 15)</small>
               <pre>{plan.files || "No file changes"}</pre>
             </details>
             {!blocked && (
               <p>
-                This updates the whole repository to {plan.target.slice(0, 8)},
-                including other project folders inside it. One-click starts will
-                need approval again. Hatch won't install dependencies or run the
-                project.
+                This updates the entire project from GitHub, including other
+                project folders inside it. One-click starts will need approval
+                again. Hatch won't install dependencies or run the project.
               </p>
             )}
             {!blocked && !error && (

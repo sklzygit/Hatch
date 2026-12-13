@@ -1,3 +1,5 @@
+import LibraryCard from "./LibraryCard.jsx";
+import LibraryApp from "./LibraryApp.jsx";
 import ProjectUpdates from "./ProjectUpdates.jsx";
 import { quickKey, libraryRows } from "./projects.js";
 import LaunchGroups from "./LaunchGroups.jsx";
@@ -6,12 +8,22 @@ import {
   FolderOpen,
   Star,
   Search,
-  X,
+  Plus,
+  ChevronDown,
+  LayoutGrid,
+  List,
   ArrowUpRight,
   FolderPlus,
 } from "lucide-react";
 
 export default function Library({
+  revealApp,
+  reveal,
+  importRepo,
+  findApps,
+  saved,
+  manage,
+  launch,
   quickStart,
   sessions,
   started,
@@ -24,26 +36,90 @@ export default function Library({
 }) {
   const [query, search] = useState("");
   const [removed, undo] = useState(null);
-  const [sort, sortBy] = useState(() => localStorage.librarySort || "pinned");
-  const rows = libraryRows(projects, sessions, query, sort);
+  const [sort, sortBy] = useState(() => localStorage.librarySort || "recent");
+  const [filter, choose] = useState("All");
+  const [view, setView] = useState(() =>
+    localStorage.libraryView === "list" ? "list" : "grid",
+  );
+  const tiles = React.useRef(null);
+  React.useLayoutEffect(() => {
+    if (!revealApp) return;
+    if (query || filter !== "All") {
+      search("");
+      choose("All");
+      return;
+    }
+    const card = Array.from(
+      tiles.current.querySelectorAll("[data-app-path]"),
+    ).find(
+      (node) => node.dataset.appPath.toLowerCase() === revealApp.toLowerCase(),
+    );
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "center" });
+    }
+    reveal(null);
+  }, [revealApp, query, filter, reveal]);
+  const all = [...projects, ...saved.rows];
+  const filtered = all.filter(
+    (p) =>
+      filter === "All" ||
+      (filter === "Favourites" ? p.pinned : filter === "Apps" ? p.app : !p.app),
+  );
+  const rows = libraryRows(filtered, sessions, query, sort);
   return (
     <div className="library">
-      <h1>Your projects</h1>
+      <div className="libraryTitle">
+        <h1>Library</h1>
+        <details
+          className="addLibrary"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget))
+              e.currentTarget.open = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector("summary").focus();
+            }
+          }}
+        >
+          <summary className="primary">
+            <Plus />
+            Add to library
+            <ChevronDown />
+          </summary>
+          <div
+            className="panel"
+            onClick={(e) => (e.currentTarget.parentElement.open = false)}
+          >
+            <button disabled={busy} onClick={importRepo}>
+              Import from GitHub
+            </button>
+            <button disabled={busy} onClick={() => open()}>
+              Open project folder
+            </button>
+            <button disabled={busy} onClick={findApps}>
+              Find installed apps
+            </button>
+          </div>
+        </details>
+      </div>
 
       <div className="libraryControls">
         <div className="find">
           <Search />
           <input
             type="search"
-            aria-label="Search projects"
-            placeholder="Search projects, tools or status"
+            aria-label="Search library"
+            placeholder="Search apps and projects"
             value={query}
             onChange={(e) => search(e.target.value)}
           />
-          <small>{query && rows.length + " of " + projects.length}</small>
+          <small>{query && rows.length + " of " + filtered.length}</small>
         </div>
         <select
-          aria-label="Sort projects"
+          aria-label="Sort library"
           value={sort}
           onChange={(e) => {
             sortBy(e.target.value);
@@ -56,6 +132,34 @@ export default function Library({
           <option value="running">Running first</option>
         </select>
       </div>
+      <div role="group" aria-label="Library filters" className="libraryFilters">
+        {["All", "Favourites", "Projects", "Apps"].map((label) => (
+          <button
+            key={label}
+            aria-pressed={filter === label}
+            onClick={() => choose(label)}
+          >
+            {label === "Favourites" && <Star />}
+            {label}
+            {label === "All" && " " + all.length}
+          </button>
+        ))}
+        <span style={{ flex: 1 }} />
+        {["grid", "list"].map((v) => (
+          <button
+            key={v}
+            aria-label={v + " view"}
+            aria-pressed={v === view}
+            onClick={() => {
+              setView(v);
+              localStorage.libraryView = v;
+            }}
+          >
+            {v === "grid" ? <LayoutGrid /> : <List />}
+          </button>
+        ))}{" "}
+      </div>
+      {saved.error && <p role="alert">{saved.error}</p>}
       {removed && (
         <article role="status">
           Removed {removed.name} from this list.{" "}
@@ -73,156 +177,92 @@ export default function Library({
         <div className="empty panel">
           <FolderPlus />
           <h2>
-            {projects.length
-              ? "No matching projects"
-              : "Open your first project"}
+            {!query && filter === "Favourites"
+              ? "No favourites yet"
+              : "No matching items"}
           </h2>
           <p>
-            {projects.length
-              ? "Try another name or framework."
-              : "Scanned projects appear here with their last results."}
+            {!query && filter === "Favourites"
+              ? "Use the star on any app or project to keep it here."
+              : "Try another search or select a different filter."}
           </p>
           <button
             className="primary"
-            disabled={busy}
-            onClick={() => (projects.length ? search("") : open())}
+            onClick={() => {
+              choose("All");
+              search("");
+            }}
           >
-            {projects.length ? "Clear search" : "Choose folder"}
+            Show all
           </button>
         </div>
       )}
-      <div className="cards">
+      <div ref={tiles} className={"libraryTiles " + view}>
         {rows.map(({ p, session, status }) => {
+          if (p.app)
+            return (
+              <LibraryApp
+                key={"app:" + p.path}
+                app={p}
+                saved={saved}
+                status={status}
+                manage={manage}
+                launch={launch}
+                busy={busy || saved.editing || !!saved.opening}
+              />
+            );
           const quick =
             !p.firstRun &&
             !p.incomplete &&
             !p.issues &&
             !!localStorage.getItem(quickKey(p.path));
           return (
-            <div className="panel project" key={p.path}>
-              <div className="tools">
-                {p.icon?.startsWith?.("data:image/png;base64,") ? (
-                  <img className="appIcon" src={p.icon} alt="" />
-                ) : (
-                  <FolderOpen />
-                )}
-                <button
-                  aria-label={
-                    (p.pinned
-                      ? "Remove from favourites: "
-                      : "Add to favourites: ") + p.name
-                  }
-                  title={
-                    p.pinned ? "Remove from favourites" : "Add to favourites"
-                  }
-                  aria-pressed={!!p.pinned}
-                  onClick={() =>
-                    save(
-                      projects.map((x) =>
-                        x === p ? { ...x, pinned: !x.pinned } : x,
-                      ),
-                    )
-                  }
-                >
-                  <Star fill={p.pinned ? "currentColor" : "none"} />
-                </button>
-                <button
-                  aria-label={"Remove " + p.name + " from library"}
-                  title="Forget this project without changing files"
-                  onClick={() => {
-                    save(projects.filter((x) => x !== p));
-                    undo(p);
-                  }}
-                >
-                  <X />
-                </button>
-              </div>
-              <h2 className="clip">
-                <button
-                  disabled={busy}
-                  className="projectName clip"
-                  title={"Open project details • " + p.path}
-                  onClick={() => open(p.path, true)}
-                >
-                  {p.name}
-                </button>
-              </h2>
-              {p.description && (
-                <p className="projectDescription" title={p.description}>
-                  {p.description}
-                </p>
-              )}
-              <details className="projectInfo">
-                <summary>
-                  {p.kind || "Project details"}
-                  {p.version && " · " + p.version}
-                </summary>
-                <small className="clip" title={p.path}>
-                  {p.path}
-                </small>
-                <div className="tags">
-                  {p.tags.map((t) => (
-                    <code key={t}>{t}</code>
-                  ))}
-                </div>
-              </details>{" "}
-              <div className="result">
-                <div>
-                  <strong
-                    className={
-                      session
-                        ? "pass liveStatus"
-                        : !p.firstRun && !p.incomplete && p.issues === 0
-                          ? "pass"
-                          : ""
-                    }
-                  >
-                    {status}
-                  </strong>
-                </div>
-                <button
-                  disabled={busy}
-                  title={
-                    session
-                      ? "View in Processes"
-                      : quick
-                        ? "Start with your saved approval"
-                        : !p.firstRun &&
-                            p.runnable &&
-                            !p.incomplete &&
-                            !p.issues
-                          ? "Review the command before starting"
-                          : undefined
-                  }
-                  onClick={() =>
-                    session
-                      ? viewSession(session)
-                      : quick
-                        ? quickStart(p.path)
-                        : !p.firstRun &&
-                            p.runnable &&
-                            !p.incomplete &&
-                            !p.issues
-                          ? review(p.path)
-                          : open(p.path, true, false, null, true)
-                  }
-                >
-                  {session
-                    ? "View process"
-                    : p.firstRun
-                      ? "Continue setup"
-                      : p.issues
-                        ? "Set up"
-                        : p.incomplete
-                          ? "Review"
-                          : quick
-                            ? "Run"
-                            : p.runnable
-                              ? "Review launch"
-                              : "Open"}{" "}
-                  <ArrowUpRight />
-                </button>
-              </div>
+            <LibraryCard
+              key={p.path}
+              p={p}
+              busy={busy}
+              status={status}
+              toggle={() =>
+                save(
+                  projects.map((x) =>
+                    x === p ? { ...x, pinned: !x.pinned } : x,
+                  ),
+                )
+              }
+              action={() =>
+                session
+                  ? viewSession(session)
+                  : quick
+                    ? quickStart(p.path)
+                    : !p.firstRun && p.runnable && !p.incomplete && !p.issues
+                      ? review(p.path)
+                      : open(p.path, true, false, null, true)
+              }
+              label={
+                session
+                  ? "View"
+                  : p.firstRun || p.issues
+                    ? "Finish setup"
+                    : p.incomplete
+                      ? "Review"
+                      : "Open"
+              }
+            >
+              <button disabled={busy} onClick={() => open(p.path, true)}>
+                <FolderOpen />
+                Project details
+                <ArrowUpRight />
+              </button>
+              <button
+                disabled={busy}
+                title="Keep files on disk"
+                onClick={() => {
+                  save(projects.filter((x) => x !== p));
+                  undo(p);
+                }}
+              >
+                Remove from library
+              </button>
               <ProjectUpdates
                 project={p}
                 projects={projects}
@@ -231,11 +271,11 @@ export default function Library({
                 disabled={busy}
                 open={open}
               />
-            </div>
+            </LibraryCard>
           );
         })}
       </div>
-      {projects.length > 1 && (
+      {projects.length > 1 && filter !== "Apps" && (
         <details className="moreGroups">
           <summary>Launch groups</summary>
           <LaunchGroups projects={projects} started={started} />

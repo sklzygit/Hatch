@@ -96,7 +96,7 @@ export default function ProjectTerminal({ path }) {
           <p>
             Open Windows Command Prompt in this folder. Commands run with your
             permissions. Only use a project you trust. Closing this window ends
-            its terminal processes. The Processes tab remains read-only.
+            its terminal processes. The Running tab remains read-only.
           </p>
         )}
         <div

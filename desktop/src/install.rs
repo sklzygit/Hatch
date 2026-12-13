@@ -204,6 +204,26 @@ fn runtime_command(report: &serde_json::Value, name: &str) -> Result<Command, St
         .unwrap_or("");
     let id = hatchdesk::runtime_id(name, detail)
         .ok_or("This runtime is no longer eligible. Rescan the project.")?;
+    winget_command(id)
+}
+#[tauri::command]
+pub async fn install_git() -> Result<(), String> {
+    let guard = Job::begin()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        if crate::github::git_available() {
+            return Ok(());
+        }
+        execute(winget_command("Git.Git")?, "WinGet", |_| {})?;
+        if !crate::github::git_available() {
+            return Err("Git was not found after setup. Try restarting Hatch.".into());
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Git setup stopped.")?
+}
+fn winget_command(id: &str) -> Result<Command, String> {
     let dir = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .ok_or("Missing LOCALAPPDATA")?

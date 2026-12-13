@@ -44,6 +44,8 @@ export function record(projects, report) {
       kind: projectKind(report),
       runnable: !!report.scripts?.length,
       scanned: Date.now(),
+      added: prev?.added ?? prev?.scanned ?? Date.now(),
+      lastLaunch: prev?.lastLaunch,
       pinned: prev?.pinned || false,
     },
     ...projects.filter((p) => p !== prev),
@@ -93,6 +95,16 @@ function pythonWeb(script) {
     script.body,
   );
 }
+export function setupOutcome(report, previous) {
+  const script = preferredLaunch(report.scripts || [report.launch].filter(Boolean), previous);
+  if (!script) return null;
+  if (isDesktop(script.name) || script.desktop)
+    return "Desktop app · Expect a separate window. The first start may take a few minutes.";
+  if (pythonWeb(script) || webCommand(script.body))
+    return "Website on your PC · After starting, go to Running and choose Open in browser when the link appears.";
+  return "Program · Check Running for output. A separate window may not open.";
+}
+
 export function launchGuide(script) {
   if (isDesktop(script.name))
     return {
@@ -106,13 +118,13 @@ export function launchGuide(script) {
       hint:
         "This opens a local " +
         framework +
-        " website. Follow the project's Python setup instructions first. Hatch hasn't checked its Python packages. Once started, choose Open in browser in Processes.",
+        " website. Follow the project's Python setup instructions first. Hatch hasn't checked its Python packages. Once started, choose Open in browser in Running.",
     };
   }
   if (webCommand(script.body))
     return {
       label: "Browser (" + script.name + ")",
-      hint: "This starts a website on your PC. In Processes, choose Open in browser when the local address appears.",
+      hint: "This starts a website on your PC. In Running, choose Open in browser when the local address appears.",
     };
   if (script.name === "watch")
     return {
@@ -121,7 +133,7 @@ export function launchGuide(script) {
     };
   return {
     label: script.name,
-    hint: "Check Processes for output. This command may not open a window.",
+    hint: "Check Running for output. This command may not open a window.",
   };
 }
 
@@ -205,22 +217,49 @@ export function runningSession(project, sessions) {
   );
 }
 
+export function appRows(apps, preferences) {
+  return apps.map(({ path, product, icon, version, ready }) => {
+    const pref = preferences[path.toLowerCase()];
+    return {
+      path,
+      name:
+        product ||
+        path
+          .split(/[\\/]/)
+          .pop()
+          .replace(/\.exe$/i, ""),
+      icon,
+      version,
+      ready,
+      app: true,
+      kind: "Windows app",
+      tags: [],
+      pinned: !!pref?.starred,
+      lastLaunch: pref?.lastLaunch,
+    };
+  });
+}
+
 export function libraryRows(projects, sessions, query, sort) {
   const terms = query.trim().toLowerCase().split(/\s+/);
   const rows = projects
     .map((p) => {
-      const session = runningSession(p, sessions);
-      const status = session
-        ? "Running"
-        : p.firstRun
-          ? "First run"
-          : !p.scanned
-            ? "Awaiting scan"
-            : p.issues
-              ? p.issues + " setup " + (p.issues === 1 ? "step" : "steps")
-              : p.incomplete
-                ? "Check packages"
-                : "All checks passed";
+      const session = p.app ? null : runningSession(p, sessions);
+      const status = p.app
+        ? p.ready
+          ? "Ready"
+          : "Missing file"
+        : session
+          ? "Running"
+          : p.firstRun
+            ? "First run"
+            : !p.scanned
+              ? "Awaiting scan"
+              : p.issues
+                ? p.issues + " setup " + (p.issues === 1 ? "step" : "steps")
+                : p.incomplete
+                  ? "Check packages"
+                  : "All checks passed";
       const text = [
         p.name,
         p.path,
@@ -246,7 +285,8 @@ export function libraryRows(projects, sessions, query, sort) {
       return a.session ? -1 : 1;
     if (sort === "pinned" && !!a.p.pinned !== !!b.p.pinned)
       return a.p.pinned ? -1 : 1;
-    return (b.p.scanned || 0) - (a.p.scanned || 0);
+    const recent = (p) => p.lastLaunch || p.added || p.scanned || 0;
+    return recent(b.p) - recent(a.p);
   });
 }
 

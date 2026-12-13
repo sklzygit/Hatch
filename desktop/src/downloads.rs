@@ -14,6 +14,7 @@ use tokio::sync::watch;
 pub struct Downloads {
     active: Mutex<Option<watch::Sender<bool>>>,
     folder: Mutex<Option<PathBuf>>,
+    latest: Mutex<Option<(PathBuf, [u8; 32])>>,
 }
 
 #[tauri::command]
@@ -99,13 +100,14 @@ impl Pending {
         self.received += data.len() as u64;
         Ok(())
     }
-    fn finish(self, file: &str, digest: Option<String>) -> Result<PathBuf, String> {
+    fn finish(self, file: &str, digest: Option<String>) -> Result<(PathBuf, [u8; 32]), String> {
         if self.received != self.expected {
             return Err("Download incomplete. Please retry.".into());
         }
+        let hash: [u8; 32] = self.hash.finalize().into();
         if let Some(expected) = digest {
             let mut actual = String::new();
-            for byte in self.hash.finalize() {
+            for byte in hash {
                 use std::fmt::Write;
                 write!(actual, "{byte:02x}").unwrap();
             }
@@ -123,7 +125,7 @@ impl Pending {
         )
         .map_err(disk)?;
         fs::rename(path.join("download.part"), path.join(file)).map_err(disk)?;
-        Ok(self.directory.keep())
+        Ok((self.directory.keep(), hash))
     }
 }
 
@@ -134,7 +136,7 @@ async fn transfer(
     size: u64,
     digest: Option<String>,
     progress: Channel<u64>,
-) -> Result<PathBuf, String> {
+) -> Result<(PathBuf, [u8; 32]), String> {
     let client = Client::builder()
         .https_only(true)
         .user_agent("Hatch-Desktop")
@@ -212,7 +214,8 @@ pub async fn save_release(
     r=transfer(root,url,&file,size,hash,progress)=>r,
     };
     state.active.lock().unwrap().take();
-    let folder = result?;
+    let (folder, hash) = result?;
+    *state.latest.lock().unwrap() = Some((folder.join(&file), hash));
     let path = folder.join(file).display().to_string();
     *state.folder.lock().unwrap() = Some(folder);
     Ok(path)
@@ -231,7 +234,7 @@ mod tests {
             "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         ))
         .unwrap();
-        let folder = p.finish("sample.zip", hash).unwrap();
+        let (folder, _) = p.finish("sample.zip", hash).unwrap();
         assert_eq!(fs::read(folder.join("sample.zip")).unwrap(), b"abc");
         assert!(
             fs::read_to_string(folder.join("sample.zip:Zone.Identifier"))
@@ -270,4 +273,63 @@ mod tests {
         assert!(checksum(Some("sha256:123")).is_err());
         assert_eq!(checksum(None).unwrap(), None);
     }
+}
+
+fn latest(state: &Downloads, path: &str) -> Result<(PathBuf, [u8; 32]), String> {
+    state
+        .latest
+        .lock()
+        .unwrap()
+        .clone()
+        .filter(|(p, _)| p.to_str() == Some(path))
+        .ok_or_else(|| "Save this file again to continue.".into())
+}
+
+#[tauri::command]
+pub async fn download_publisher(
+    state: State<'_, Downloads>,
+    path: String,
+) -> Result<Option<String>, String> {
+    let (saved, hash) = latest(&state, &path)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = crate::portable::verified(&saved, hash)?;
+        crate::publisher::check(&saved, &file)
+    })
+    .await
+    .map_err(|_| "Could not check this file.")?
+}
+
+#[tauri::command]
+pub async fn prepare_download(
+    state: State<'_, Downloads>,
+    library: State<'_, crate::apps::Library>,
+    path: String,
+    action: String,
+) -> Result<serde_json::Value, String> {
+    let (saved, hash) = latest(&state, &path)?;
+    let (folder, programs) = tauri::async_runtime::spawn_blocking(move || {
+        let file = crate::portable::verified(&saved, hash)?;
+        let ext = saved
+            .extension()
+            .and_then(|x| x.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if matches!(ext.as_str(), "exe" | "msi") {
+            crate::publisher::check(&saved, &file)?;
+        }
+        let root = saved.parent().ok_or("Download folder unavailable.")?;
+        match (action.as_str(), ext.as_str()) {
+            ("extract", "zip") => crate::portable::extract(file, root),
+            ("setup", "exe" | "msi") => {
+                crate::apps::shell_open(&path)?;
+                Ok((root.to_owned(), vec![]))
+            }
+            ("portable", "exe") => Ok((root.to_owned(), vec![path])),
+            _ => Err("Unsupported download action.".into()),
+        }
+    })
+    .await
+    .map_err(|_| "Unable to prepare this download.")??;
+    library.allow_downloads(&programs);
+    Ok(serde_json::json!({"folder":folder,"programs":programs}))
 }

@@ -1,38 +1,100 @@
-﻿import {
+import GitSetup from "./GitSetup.jsx";
+import { Downloads } from "./Downloads.jsx";
+import {
+  downloadAction,
   fileChoice,
   previewGuide,
   terminalDownload,
   releasePlan,
   sourceGuide,
   setupEstimate,
+  sourcePreview,
 } from "./releases.js";
 import { listen } from "@tauri-apps/api/event";
 import Troubleshooting from "./Troubleshooting.jsx";
 import React, { useRef, useState } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowRight, FolderOpen, GitBranch } from "lucide-react";
-import { repoSlug } from "./diagnostics.js";
+import { hint, repoSlug, suggestedProject } from "./diagnostics.js";
 import mascot from "./brand/symbol.svg";
 
-export function Clone({ openApps, dialog, finish, openFolder }) {
+export function Clone({
+  draft,
+  rememberSource,
+  dialog,
+  finish,
+  openFolder,
+  repoPicker,
+}) {
   const [url, type] = useState(""),
     [parent, choose] = useState(""),
     [cloning, wait] = useState(false),
-    [saving, setSaving] = useState(false),
     [error, fail] = useState(""),
     [lines, write] = useState([]);
-  const busy = cloning || saving;
+  const [gitMissing, setGitMissing] = useState(false);
+  const [installingGit, setInstallingGit] = useState(false);
+  React.useImperativeHandle(repoPicker, () => pickRepository);
+  const [privateRepo, markPrivate] = useState(false);
+  function pickRepository(repo) {
+    resetPreview();
+    dialog.current.showModal();
+    choose("");
+    fail("");
+    write([]);
+    type("https://github.com/" + repo.slug);
+    markPrivate(repo.private);
+    if (!repo.private) loadInfo(repo.slug, !!repo.resuming);
+  }
+  const busy = cloning || installingGit;
+  const request = useRef(0);
+  function pause() {
+    rememberSource(slug);
+    type("");
+    choose("");
+    dialog.current.close();
+  }
+  function resume() {
+    type("https://github.com/" + draft);
+    choose("");
+    fail("");
+    loadInfo(draft, true);
+  }
   const [info, preview] = useState(null);
   const slug = repoSlug(url);
+  const suggestion = suggestedProject(url);
   const [expanded, expand] = useState(false);
   const result = slug && info?.slug === slug && info.repo;
-  const optionalSource =
-    result &&
-    (info.plan.files.length > 0 ||
-      info.plan.state === "source" ||
-      info.guide.kind);
-  const showSource = !optionalSource || expanded;
-  async function loadInfo() {
+  const hasFiles = result && info.plan.files.length > 0;
+  function resetPreview() {
+    request.current++;
+    setGitMissing(false);
+    preview(null);
+    expand(false);
+  }
+  const optionalSource = result && info.plan.state !== "offline";
+  const gitSetup = gitMissing && (!optionalSource || expanded);
+  const showSource =
+    !!slug &&
+    !info?.loading &&
+    !gitSetup &&
+    (privateRepo || expanded || (result && !optionalSource));
+  function gitReady() {
+    setGitMissing(false);
+    if (result) {
+      const tools = info.tools.map(([name, found]) => [
+        name,
+        name === "Git" || found,
+      ]);
+      preview({
+        ...info,
+        tools,
+        preview: sourcePreview(info.plan, info.guide, tools),
+        estimate: setupEstimate(info.plan, info.guide, tools),
+      });
+    }
+  }
+  async function loadInfo(slug, resuming = false) {
+    const id = ++request.current;
     expand(false);
     preview({ slug, loading: true });
     try {
@@ -43,7 +105,13 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
           signal: AbortSignal.timeout(10000),
         });
         if (suffix === "/releases/latest" && r.status === 404) return null;
-        if (!r.ok) throw Error("GitHub returned " + r.status);
+        if (!r.ok)
+          throw Object.assign(new Error("GitHub returned " + r.status), {
+            status: r.status,
+            limited:
+              r.status === 429 ||
+              r.headers.get("x-ratelimit-remaining") === "0",
+          });
         return r.json();
       };
       const [repo, files, readme, release, arch] = await Promise.all([
@@ -100,6 +168,9 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
         ? await invoke("preview_tools", { files: markers }).catch(() => [])
         : [];
       const tools = Array.isArray(local) ? local : [];
+      if (id !== request.current) return;
+      if (resuming) expand(true);
+      setGitMissing(tools.some(([name, found]) => name === "Git" && !found));
       preview({
         slug,
         repo,
@@ -107,11 +178,24 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
         guide,
         markers,
         tools,
+        preview: sourcePreview(plan, guide, tools),
         estimate: setupEstimate(plan, guide, tools),
         excerpt: text.slice(0, 1200),
       });
     } catch (e) {
-      preview({ slug, error: String(e) });
+      if (id !== request.current) return;
+      const message = e.limited
+        ? "GitHub has paused checks. Try again later."
+        : e.status === 404
+          ? "GitHub couldn’t find a public project here. Check the link. For a private project, sign in and select it from your GitHub account."
+          : e.status === 403
+            ? "GitHub blocked this request. Check your access or try again later."
+            : e.name === "TimeoutError"
+              ? "GitHub took too long to respond. Try again."
+              : e.status
+                ? "GitHub couldn’t check this project. Try again later."
+                : "Couldn’t load the project. Check your connection and try again.";
+      preview({ slug, error: message });
     }
   }
   const log = useRef(null);
@@ -134,6 +218,7 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
         openFolder(path);
         return;
       }
+      resetPreview();
       type(pending);
       choose("");
       preview(null);
@@ -174,11 +259,16 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
     }
     try {
       const next = await invoke("choose");
-      if (next) choose(next);
+      if (next) {
+        choose(next);
+        fail("");
+        write([]);
+      }
     } catch (e) {
       fail(String(e));
     }
   }
+  const chooseFolder = !!error && hint([error])?.recovery === "folder";
   async function clone() {
     if (!isTauri()) {
       fail("Cloning requires the Hatch desktop app.");
@@ -189,17 +279,28 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
     write(["Connecting to GitHub..."]);
     let path;
     try {
+      if ((await invoke("git_available")) === false) {
+        setGitMissing(true);
+        write([]);
+        return;
+      }
       const output = new Channel();
       output.onmessage = (message) =>
         append(message.split("\r").filter(Boolean).pop() || "");
-      path = await invoke("clone_github", {
-        url: url.trim(),
-        parent: parent.trim().replaceAll("/", "\\"),
-        output,
-      });
+      path = privateRepo
+        ? await invoke("clone_private", {
+            slug,
+            parent: parent.trim().replaceAll("/", "\\"),
+          })
+        : await invoke("clone_github", {
+            url: url.trim(),
+            parent: parent.trim().replaceAll("/", "\\"),
+            output,
+          });
+      if (draft === slug) rememberSource("");
       append("Cloned to " + path + ". Scanning project...");
       dialog.current.close();
-      finish(path, slug);
+      finish(path, privateRepo ? null : slug);
       type("");
       write([]);
     } catch (e) {
@@ -221,6 +322,12 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
         if (busy) event.preventDefault();
       }}
       onClose={() => {
+        if (privateRepo) {
+          type("");
+          choose("");
+          markPrivate(false);
+        }
+        resetPreview();
         markLinked(false);
         fail("");
         write([]);
@@ -231,112 +338,197 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
       <h2 id="clone-title">
         {linked ? "Open with Hatch" : "Import from GitHub"}
       </h2>
-      {!result && (
-        <p>
-          {linked
-            ? "A link supplied this address. Check the owner and project before continuing. Nothing has been downloaded."
-            : "Paste a public project link to check for a Windows download."}
-        </p>
+      {draft && !url && !linked && (
+        <div className="repo pendingSource">
+          <strong>{draft}</strong>
+          <div className="actions">
+            <button className="primary" onClick={resume}>
+              Resume import
+            </button>
+            <button onClick={() => rememberSource("")}>Forget</button>
+          </div>
+        </div>
       )}
-      <label htmlFor="repo">GitHub link</label>
-      <div className="field">
-        <GitBranch />
-        <input
-          id="repo"
-          disabled={busy}
-          value={url}
-          placeholder="https://github.com/owner/repo"
-          autoComplete="off"
-          onChange={(e) => {
-            type(e.target.value);
-            markLinked(false);
-            fail("");
-          }}
-        />
-      </div>
-      {slug && (
-        <button
-          className={result ? "previewRepo" : "previewRepo primary"}
-          disabled={busy || info?.loading}
-          onClick={loadInfo}
-        >
-          {info?.loading ? "Loading..." : "Check for downloads"}
+      {privateRepo ? (
+        <>
+          <p>
+            Private repository · <strong>{slug}</strong>
+          </p>
+          <p>
+            Save a local copy to scan. Signing out leaves this copy on your PC.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() => {
+              dialog.current.close();
+            }}
+          >
+            Change repository
+          </button>
+        </>
+      ) : optionalSource ? (
+        <button className="changeRepo" disabled={busy} onClick={resetPreview}>
+          Change project
         </button>
+      ) : (
+        <>
+          {!result && (
+            <p>
+              {linked
+                ? "A link supplied this address. Check the owner and project before continuing. Nothing has been downloaded."
+                : "Paste a GitHub link to find a Windows download."}
+            </p>
+          )}
+          <label htmlFor="repo">GitHub link</label>
+          <div className="field">
+            <GitBranch />
+            <input
+              id="repo"
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  slug &&
+                  !busy &&
+                  !info?.loading &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  loadInfo(slug);
+                }
+              }}
+              disabled={busy}
+              value={url}
+              placeholder="https://github.com/owner/repo"
+              autoComplete="off"
+              onChange={(e) => {
+                type(e.target.value);
+                resetPreview();
+                markLinked(false);
+                fail("");
+              }}
+            />
+          </div>
+          {suggestion ? (
+            <button
+              className="previewRepo primary"
+              disabled={busy}
+              onClick={() => {
+                type("https://github.com/" + suggestion);
+                loadInfo(suggestion);
+              }}
+            >
+              Check the latest release of {suggestion}
+            </button>
+          ) : (
+            url &&
+            !slug && (
+              <p role="alert">
+                Open the project on GitHub and copy the address from your
+                browser.
+              </p>
+            )
+          )}
+          {slug && (
+            <button
+              className={result ? "previewRepo" : "previewRepo primary"}
+              disabled={busy || info?.loading}
+              onClick={() => loadInfo(slug)}
+            >
+              {info?.loading
+                ? "Checking…"
+                : info?.error
+                  ? "Try again"
+                  : "Check for downloads"}
+            </button>
+          )}
+        </>
       )}
       {slug && info?.slug === slug && info.error && (
-        <p role="alert">{info.error}. You can still save the source code.</p>
+        <p role="alert">{info.error}</p>
       )}
-      {slug && info?.slug === slug && info.repo && (
+      {!gitSetup && slug && info?.slug === slug && info.repo && (
         <>
           {" "}
           <ReleaseChoice
-            openApps={openApps}
+            dialog={dialog}
+            setup
             key={slug}
             slug={slug}
+            sourceInfo={info.preview}
+            expanded={expanded}
+            toggleSource={() => expand(!expanded)}
             estimate={info.estimate}
             guide={info.guide}
             plan={info.plan}
-            saving={saving}
-            setSaving={setSaving}
             cloning={cloning}
-          />
-          {info.repo.archived && <p>This project is archived.</p>}
-          <details className="repo">
-            <summary>
-              Why this recommendation? <strong>{info.repo.full_name}</strong>
-            </summary>
-            <p>{info.estimate.reason}</p>
-            {info.tools.length > 0 && (
-              <>
-                <strong>For source code only</strong>
-                {info.tools.map(([tool, found]) => (
-                  <p key={tool}>
-                    {tool} {found ? "found" : "not found on PATH"}
+          >
+            {" "}
+            <details className={hasFiles ? "projectExtras" : "repo"}>
+              <summary>
+                {hasFiles ? "About this project" : "Why this recommendation?"}
+              </summary>
+              <p>{info.estimate.reason}</p>
+              {info.tools.length > 0 && (
+                <>
+                  <strong>For source code only</strong>
+                  {info.tools.map(([tool, found]) => (
+                    <p key={tool}>
+                      {tool} {found ? "found" : "not found on PATH"}
+                    </p>
+                  ))}
+                  <p>
+                    These are clues from the main folder. Versions and
+                    compatibility are unverified.
                   </p>
-                ))}
-                <p>
-                  These are clues from the main folder. Versions and
-                  compatibility are unverified.
-                </p>
-              </>
-            )}
-            <p>{info.repo.description}</p>
-            <small>
-              {info.repo.stargazers_count} stars / {info.repo.forks_count} forks
-              / {info.repo.language || "Mixed"} /{" "}
-              {info.repo.license?.spdx_id || "License unknown"}
-            </small>
-            <p>
-              Last push {info.repo.pushed_at?.slice(0, 10)}{" "}
-              {info.repo.archived ? "(archived)" : ""}
-            </p>
-            {info.markers.map((x) => (
-              <code key={x}>{x}</code>
-            ))}
-            {info.excerpt && (
-              <details>
-                <summary>README excerpt</summary>
-                <pre>{info.excerpt}</pre>
-              </details>
-            )}
-          </details>
+                </>
+              )}
+              <p>{info.repo.description}</p>
+              <small>
+                {info.repo.stargazers_count} stars / {info.repo.forks_count}{" "}
+                forks / {info.repo.language || "Mixed"} /{" "}
+                {info.repo.license?.spdx_id || "License unknown"}
+              </small>
+              <p>
+                Last push {info.repo.pushed_at?.slice(0, 10)}{" "}
+                {info.repo.archived ? "(archived)" : ""}
+              </p>
+              {info.markers.map((x) => (
+                <code key={x}>{x}</code>
+              ))}
+              {info.excerpt && (
+                <details>
+                  <summary>README excerpt</summary>
+                  <pre>{info.excerpt}</pre>
+                </details>
+              )}
+            </details>
+          </ReleaseChoice>
+          {info.repo.archived && <p>This project is archived.</p>}
         </>
       )}
-      {optionalSource && (
+      {(hasFiles || (slug && !privateRepo && !result && !info?.loading)) && (
         <button
           className="sourceToggle"
           aria-expanded={expanded}
           disabled={busy}
           onClick={() => expand(!expanded)}
         >
-          {expanded ? "Hide project setup" : "Work with the source code"}
+          {expanded ? "Hide project setup" : "Get the source code"}
         </button>
+      )}
+      {gitSetup && (
+        <GitSetup
+          running={installingGit}
+          setRunning={setInstallingGit}
+          ready={gitReady}
+          slug={slug}
+        />
       )}
       <div hidden={!showSource}>
         {result && (
           <p>
-            Save and scan copies the default branch to this PC. It won't install
-            or start anything.
+            Hatch will copy the project’s default branch and check what it
+            needs. Nothing will be installed or started.
           </p>
         )}
         <label htmlFor="parent">Save project in</label>
@@ -348,6 +540,7 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
             placeholder="Choose a folder or paste its path"
             onChange={(e) => {
               choose(e.target.value);
+              write([]);
               fail("");
             }}
           />
@@ -356,11 +549,7 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
             Browse
           </button>
         </div>
-        {url && !name && (
-          <p role="alert">
-            Use the main project link, like https://github.com/owner/project.
-          </p>
-        )}
+
         {name && parent.trim().replaceAll("/", "\\") && (
           <div className="target">
             New folder{" "}
@@ -374,18 +563,32 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
             </code>
           </div>
         )}
-        {!!lines.length && (
+        {!!lines.length && !error && (
           <pre ref={log} role="log">
             {lines.join("\n")}
           </pre>
         )}
         {error && (
           <>
-            <p role="alert">{error}</p>
-            {!!lines.length && (
+            {!lines.length ? (
+              <p role="alert">{error}</p>
+            ) : (
               <Troubleshooting
                 key={error}
                 stage="Clone"
+                outputLabel="Download details and support"
+                tip={
+                  privateRepo &&
+                  /Access denied|Choose this repository again|Git exited with/i.test(
+                    error,
+                  )
+                    ? {
+                        title: "Couldn’t download this private project",
+                        message:
+                          "Check that you still have access on GitHub. Choose Change repository and select the project again from your account.",
+                      }
+                    : undefined
+                }
                 lines={[...lines, error]}
               />
             )}
@@ -394,7 +597,7 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
       </div>
       {linkError && !result && <p role="status">{linkError}</p>}
       <div className="choices">
-        {saving ? null : cloning ? (
+        {installingGit ? null : cloning ? (
           <button
             onClick={async () => {
               try {
@@ -409,13 +612,18 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
         ) : (
           <>
             <button onClick={() => dialog.current.close()}>Cancel</button>
+            {gitSetup && slug && !privateRepo && (
+              <button onClick={pause}>Finish later</button>
+            )}
             <button
               className="primary"
-              disabled={!name || !parent.trim().replaceAll("/", "\\")}
+              disabled={
+                info?.loading || !name || !parent.trim().replaceAll("/", "\\")
+              }
               hidden={!showSource}
-              onClick={clone}
+              onClick={chooseFolder ? browse : clone}
             >
-              Save and scan
+              {chooseFolder ? "Choose another folder" : "Save and scan"}
               <ArrowRight />
             </button>
           </>
@@ -425,7 +633,11 @@ export function Clone({ openApps, dialog, finish, openFolder }) {
   );
 }
 
-export function ProjectHelp({ slug }) {
+export function ProjectHelp({
+  slug,
+  instructionsOnly = false,
+  releasesOnly = false,
+}) {
   const [error, fail] = useState("");
   async function visit(releases) {
     try {
@@ -442,53 +654,40 @@ export function ProjectHelp({ slug }) {
   }
   return (
     <div className="actions">
-      <button onClick={() => visit(false)}>Read instructions</button>
-      <button onClick={() => visit(true)}>Check GitHub releases</button>
+      {!releasesOnly && (
+        <button onClick={() => visit(false)}>Read instructions</button>
+      )}
+      {!instructionsOnly && (
+        <button onClick={() => visit(true)}>Check GitHub releases</button>
+      )}
       {error && <span role="alert">{error}</span>}
     </div>
   );
 }
 
 export function ReleaseChoice({
+  children,
+  dialog,
+  setup = false,
+  sourceInfo,
+  expanded,
+  toggleSource,
   estimate,
   guide,
-  openApps,
   slug,
   plan,
-  saving,
-  setSaving,
   cloning,
 }) {
+  const downloads = React.useContext(Downloads);
   const { state, files, tag } = plan;
   const { initial, warning } = fileChoice(plan);
   const [selection, select] = useState(initial);
   const [error, fail] = useState("");
   const chosen = files.find((f) => f.name === selection);
   const terminal = terminalDownload(guide, chosen);
-  const [received, update] = useState(0);
-  const [saved, complete] = useState("");
-  async function save() {
-    setSaving(true);
-    update(0);
-    fail("");
-    try {
-      const progress = new Channel();
-      progress.onmessage = update;
-      complete(
-        await invoke("save_release", {
-          slug,
-          tag,
-          file: chosen.name,
-          size: chosen.size,
-          digest: chosen.digest,
-          progress,
-        }),
-      );
-    } catch (e) {
-      fail(String(e));
-    } finally {
-      setSaving(false);
-    }
+  function save() {
+    dialog.current.close();
+    downloads.start({ file: chosen, slug, tag, terminal, setup });
   }
   async function download() {
     try {
@@ -518,14 +717,233 @@ export function ReleaseChoice({
   }
   const guidance =
     state === "source" || (!files.length && guide?.kind && state !== "offline");
+  if (files.length) {
+    const installer = downloadAction(chosen || files[0]) === "setup";
+    const suggested = state === "match" && selection === initial;
+
+    function pick(name) {
+      select(name);
+      fail("");
+    }
+    const picker =
+      files.length > 1 &&
+      (initial ? (
+        <select
+          disabled={cloning}
+          aria-label="Windows file"
+          value={selection}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {files.map((f) => (
+            <option key={f.name} value={f.name}>
+              {state === "match" && f.name === initial ? "Suggested - " : ""}
+              {f.label} / {f.cpu || "Processor unknown"} - {f.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <fieldset
+          className="fileChoices"
+          disabled={cloning}
+          aria-label="Windows file"
+        >
+          {files.map((f) => {
+            const ambiguous = files.some(
+              (other) => other.name !== f.name && other.label === f.label,
+            );
+            return (
+              <label key={f.name}>
+                <input
+                  type="radio"
+                  name="releaseFile"
+                  value={f.name}
+                  checked={selection === f.name}
+                  onChange={() => pick(f.name)}
+                />
+                <span>
+                  {f.label === "Installer (EXE)" &&
+                  files.some(
+                    (other) => other.label === "Installer for your account",
+                  )
+                    ? "Standard installer"
+                    : f.label}
+                  {ambiguous && <small>{f.name}</small>}
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      ));
+    return (
+      <section
+        className="repo downloads simpleDownload"
+        aria-label="Windows downloads"
+      >
+        <small>
+          {slug} {tag && " · " + tag}
+        </small>
+        <h3>
+          {!chosen
+            ? "Choose a download"
+            : terminal
+              ? "Command-line tool"
+              : installer
+                ? suggested
+                  ? "Windows installer recommended"
+                  : "Windows installer"
+                : chosen.label}
+        </h3>
+        {!initial && (
+          <>
+            {!chosen && <p>{warning}</p>}
+            {picker}
+          </>
+        )}
+        {chosen && (
+          <>
+            {terminal ? (
+              <p>This runs in a terminal and may have no app window.</p>
+            ) : installer ? (
+              <p>Save the installer first. You decide when to run it.</p>
+            ) : (
+              <p>{chosen.hint}</p>
+            )}
+            {initial && warning && <p>{warning}</p>}
+            {!initial && !plan.arch && chosen.cpu && (
+              <p>
+                Check that your PC supports {chosen.cpu} before downloading.
+              </p>
+            )}
+            {!chosen.cpu && (!initial || !warning?.includes("processor")) && (
+              <p>
+                The file name doesn’t specify a processor. Check compatibility
+                first.
+              </p>
+            )}
+            {initial && !suggested && files.length > 1 && (
+              <code>{chosen.name}</code>
+            )}
+            {downloads.job ? (
+              <p>Finish or dismiss the current download to start another.</p>
+            ) : (
+              <p className="trustNote">
+                Only download from a publisher you trust.
+                {!chosen.digest && " Hatch can only check the file size."}
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={cloning}
+              onClick={isTauri() ? save : download}
+            >
+              {downloads.job ? (
+                "View current download"
+              ) : (
+                <>
+                  {" "}
+                  {installer && !terminal
+                    ? "Download installer"
+                    : "Download file"}{" "}
+                  · {(chosen.size / 1000000).toFixed(1)} MB
+                </>
+              )}
+            </button>
+          </>
+        )}
+        <details>
+          <summary>
+            {initial && files.length > 1
+              ? "Other downloads and details"
+              : "Download details"}
+          </summary>
+          {initial && picker}
+          {chosen && (
+            <>
+              {(!initial || files.length === 1) && <code>{chosen.name}</code>}
+              <p>
+                {chosen.label} · {chosen.cpu || "Processor unknown"}
+              </p>
+              {isTauri() && (
+                <button disabled={cloning} onClick={download}>
+                  Download in browser
+                </button>
+              )}
+            </>
+          )}
+          <ProjectHelp slug={slug} />
+          {children}
+        </details>
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  }
+  if (sourceInfo) {
+    const { title, text, requirements, canScan } = sourceInfo;
+    const guideButton = (
+      <button
+        disabled={cloning}
+        className={canScan ? "" : "primary"}
+        onClick={() => source(false)}
+      >
+        Read instructions
+      </button>
+    );
+    const scanButton = (
+      <button
+        disabled={cloning}
+        className={canScan && !expanded ? "primary" : ""}
+        aria-expanded={expanded}
+        onClick={toggleSource}
+      >
+        {expanded
+          ? "Back"
+          : sourceInfo.needsGit
+            ? "Set up Git"
+            : canScan
+              ? "Set up with Hatch"
+              : "Save source code"}
+      </button>
+    );
+    return (
+      <section
+        className="repo downloads simpleDownload"
+        aria-label="Project setup"
+      >
+        <small>{slug}</small>
+        <h3>{title}</h3>
+        {!expanded && (
+          <>
+            <p>
+              {state === "source"
+                ? "This release contains source code only. "
+                : "Hatch found no Windows download. "}
+              {text}
+            </p>
+            {requirements && <p>{requirements}</p>}
+          </>
+        )}
+        <div className="actions">
+          {canScan ? scanButton : guideButton}
+          {canScan ? guideButton : scanButton}
+        </div>
+        {!expanded && (
+          <details>
+            <summary>Project details</summary>
+            {state === "source" && (
+              <button disabled={cloning} onClick={() => source(true)}>
+                Download source ZIP · {tag}
+              </button>
+            )}
+            <ProjectHelp slug={slug} releasesOnly />
+            {children}
+          </details>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  }
   const heading = {
     source: "Source code only",
-    match:
-      chosen?.name === initial
-        ? "Likely Windows match"
-        : "Alternative download",
-    review:
-      files.length === 1 ? "Review this download" : "Check which file you need",
     manual: "No clear Windows download",
     none: "No stable release found",
     offline: "Could not check releases",
@@ -538,125 +956,7 @@ export function ReleaseChoice({
         {slug}
         {tag && " / " + tag}
       </p>
-      {files.length ? (
-        <>
-          {warning && <p>{warning}</p>}
-          {files.length > 1 && (
-            <select
-              disabled={saving || cloning}
-              aria-label="Windows file"
-              value={selection}
-              onChange={(e) => {
-                select(e.target.value);
-                complete("");
-                fail("");
-              }}
-            >
-              {!initial && <option value="">Choose a file</option>}
-              {files.map((f) => (
-                <option key={f.name} value={f.name}>
-                  {state === "match" && f.name === initial
-                    ? "Suggested - "
-                    : ""}
-                  {f.label} / {f.cpu || "Processor unknown"} - {f.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {chosen && (
-            <>
-              <p>
-                <code>{chosen.name}</code>
-              </p>
-              <small>
-                {chosen.label} / {chosen.cpu || "Processor unspecified"} /{" "}
-                {(chosen.size / 1048576).toFixed(1)} MiB
-              </small>
-              {!saving && !saved && <p>{chosen.hint}</p>}
-              {terminal && (
-                <p>
-                  This looks like a command-line tool. After setup, open a
-                  terminal and follow the project’s instructions. You may not
-                  see an app window.
-                </p>
-              )}
-              {saved ? (
-                <div role="status">
-                  <p>
-                    {chosen.digest
-                      ? "SHA-256 matches GitHub."
-                      : "File size matches. GitHub supplied no checksum."}{" "}
-                    Nothing has been launched.
-                  </p>
-                  <p>{saved}</p>
-                  <button
-                    onClick={() =>
-                      invoke("show_download").catch((e) => fail(String(e)))
-                    }
-                  >
-                    Show in Downloads
-                  </button>
-                  {openApps && !terminal && (
-                    <>
-                      <p>
-                        Once installed, save the program in Apps for next time.
-                      </p>
-                      <button onClick={() => openApps({ slug, tag })}>
-                        Go to Apps
-                      </button>
-                    </>
-                  )}
-                </div>
-              ) : saving ? (
-                <div>
-                  <progress
-                    aria-label="Download progress"
-                    max={chosen.size}
-                    value={received}
-                  />
-                  <p>
-                    {received === chosen.size
-                      ? "Checking file..."
-                      : Math.floor((received / chosen.size) * 100) +
-                        "% downloaded"}
-                  </p>
-                  <button
-                    onClick={() =>
-                      invoke("cancel_download").catch((e) => fail(String(e)))
-                    }
-                  >
-                    Cancel download
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <p>
-                    Only download from publishers you trust.{" "}
-                    {chosen.digest
-                      ? "Hatch checks the file against GitHub's checksum."
-                      : "GitHub supplied no checksum. Hatch can only check the file size."}
-                  </p>
-                  <div className="actions">
-                    {isTauri() && (
-                      <button
-                        disabled={cloning}
-                        className="primary"
-                        onClick={save}
-                      >
-                        Save to Downloads
-                      </button>
-                    )}
-                    <button disabled={cloning} type="button" onClick={download}>
-                      Download in browser
-                    </button>
-                  </div>
-                </>
-              )}
-              {error && <p role="alert">{error}</p>}
-            </>
-          )}
-        </>
-      ) : guidance ? (
+      {guidance ? (
         <>
           <p>
             {state === "source"
@@ -684,6 +984,7 @@ export function ReleaseChoice({
         </p>
       )}
       {!guidance && <ProjectHelp slug={slug} />}
+      {children}
     </section>
   );
 }

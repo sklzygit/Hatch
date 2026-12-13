@@ -43,9 +43,8 @@ Practice setup without changing any project files.
 
 ### Preview a command
 
-1. Open **Settings** and choose **Sample project**.
-2. Select **View setup plan**.
-3. Choose **Preview install**. Read the command Hatch would use.
+1. Open **Help** and choose **Try a sample project**, or choose **Try an example** on the welcome screen.
+2. Choose **Preview install**. Read the command Hatch would use.
 
 ### Finish the example
 
@@ -59,7 +58,7 @@ Practice setup without changing any project files.
 
 ### Open a project link
 
-1. Start Hatch on Windows. New builds register links for your Windows account automatically. In v0.4.0, choose **Import from GitHub → Open with Hatch links → Enable links** first.
+1. Start Hatch on Windows. Hatch registers links for your Windows account automatically.
 2. Visit the [badge generator](https://openhatch.app/open.html) and paste a public GitHub repository address.
 3. Select **Open in Hatch** and confirm the browser prompt.
 
@@ -86,20 +85,27 @@ Expand **Create a README badge** to preview the Markdown. The badge uses an HTTP
 
 > **Found a Windows app?** Follow [Get a Windows download](https://openhatch.app/docs.html#get-a-windows-download). You can stop here.
 
+### Sign in for private projects
+
+1. Select **Sign in** and follow the GitHub device prompt. Approve only a code you requested in Hatch.
+2. Find the project under **Your repositories**. If it’s missing, check which repositories you granted Hatch access to on GitHub.
+3. Choose a folder and select **Save and scan**. Hatch remembers your sign-in in Windows Credential Manager. Signing out removes the saved credential. It leaves files and Library entries on this PC.
+4. After restarting Hatch, find the private project in your account before choosing **Updates → Check all**. Hatch remembers private repositories listed during that session.
+
 ### If only source code is available
 
 1. Read the README to check whether the project runs on Windows. Cloning requires Git for Windows.
-2. Choose **Work with the source code**, then pick an existing parent folder.
+2. Choose **Get the source code**, then pick an existing parent folder.
 3. Select **Save and scan**. Hatch creates a new folder. If you already have the project, use **Open project** instead.
 4. Check the selected folder. Use **Change folder** if the README names another one.
 
 ### Review and start
 
-1. Follow **First run** after importing. For an existing folder, open **Setup plan**. Choose **Finish later** to pause and **Continue setup** in Library to resume.
+1. Follow **First run** after importing. For an existing folder, open **Setup plan**. Choose **Finish later** to pause and **Finish setup** in Library to resume.
 2. Choose **Add settings** to fill in missing names from `.env.example`. Blank fields are skipped. Hatch saves values in plain text in `.env` and checks that Git ignores the file in repositories. Only enter secrets for trusted projects. Never put secrets in public browser settings.
 3. When checks pass, choose **Review launch**. Read the command before approving it. It runs with your permissions.
 
-> **What opens?** A desktop app opens a window. For a website, open the local link in **Processes**. Some projects have no launchable app.
+> **What opens?** A desktop app opens a window. For a website, open the local link in **Running**. Some projects have no launchable app.
 
 <details>
 <summary>How Hatch chooses a folder</summary>
@@ -135,7 +141,7 @@ In **Library**, select **Launch groups > New launch group** with two to eight sc
 <details>
 <summary>Stop a project or read its logs</summary>
 
-Open **Processes** to inspect output, open a detected local server, stop a project or review a restart. Quitting Hatch ends managed projects. Choose **Hide in tray** to keep them running. Expand **Performance and logs** to inspect output. Logs can include secrets. Review output before sharing.
+Open **Running** to inspect output, open a detected local server, stop a project or review a restart. Quitting Hatch ends managed projects. Choose **Hide in tray** to keep them running. Expand **Performance and logs** to inspect output. Logs can include secrets. Review output before sharing.
 
 </details>
 
@@ -161,15 +167,15 @@ Exit code 0 means all detected checks passed. Code 1 indicates setup steps. Code
 
 ### What opens when you launch
 
-For npm projects, Hatch recognizes common Tauri and Electron launch scripts and prioritizes the desktop window over a web preview. The app may use a local server internally. Leave Hatch open during the first build. For a website, localhost means the server is on your own computer. Open its link from Processes. Libraries, unsupported frameworks and custom build systems may have no app to start. Use **Just want to use the app?** in the import window to check for a download from the author.
+For npm projects, Hatch recognizes common Tauri and Electron launch scripts and prioritizes the desktop window over a web preview. The app may use a local server internally. Leave Hatch open during the first build. For a website, localhost means the server is on your own computer. Choose **Open in browser** in **Running**. Libraries, unsupported frameworks and custom build systems may have no app to start. Use **Just want to use the app?** in the import window to check for a download from the author.
 
 ### Start again from Library
 
-When reviewing a command, opt into **one-click starts** to enable **Start now** in Library. Hatch rescans the folder and checks a fingerprint of the displayed command before each quick start. This does not verify the contents of project files. Only opt in for trusted folders. Reviewing and starting again with the box unchecked clears the preference.
+When reviewing a command, opt into **one-click starts** to enable **Open** in Library. Hatch rescans the folder and checks a fingerprint of the displayed command before each quick start. This does not verify the contents of project files. Only opt in for trusted folders. Reviewing and starting again with the box unchecked clears the preference.
 
 ### Update Hatch itself
 
-Expand **Updates** in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.
+Expand **Hatch updates** in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.
 
 ## Project tools
 
@@ -187,7 +193,7 @@ Version checks use local installations. Hatch recognizes common system, Node LTS
 2. Choose **Open terminal**. Windows Command Prompt opens inside Hatch.
 3. Type only commands you trust. To stop a command, choose **Interrupt** or press `Ctrl+C`.
 
-Resize from the lower corner. Press Escape to focus **Close**. Closing the terminal ends its process tree. For read-only output use **Processes**.
+Resize from the lower corner. Press Escape to focus **Close**. Closing the terminal ends its process tree. For read-only output use **Running**.
 
 ## Optional project preferences
 
@@ -203,7 +209,7 @@ The launch name must match an independently detected target. The file can sugges
 
 ## Troubleshooting
 
-Open **Hatch Doctor**, select a project and choose **Check project**. Review any suggested repair before approving. For a missing program, choose **Locate program**, select its new executable and confirm the path. After a failed launch, **Processes** shows troubleshooting suggestions and a route back to setup.
+Open **Help**, select a project and choose **Check project**. Review any suggested repair before approving. For a missing program, choose **Locate app**, select its new executable and confirm the path. After a failed launch, **Running** shows troubleshooting suggestions and a route back to setup.
 
 ### Find the problem
 
@@ -217,7 +223,7 @@ Open **Hatch Doctor**, select a project and choose **Check project**. Review any
 
 ### Get help
 
-After a failed clone or install, or in **Processes**, Hatch checks the available output locally for familiar errors. Expand **Matching output** to see the line behind a suggestion. Check the suggestion against the project instructions. Output can contain private information.
+After a failed clone or install, or in **Running**, Hatch checks the available output locally for familiar errors. Expand **Matching output** to see the line behind a suggestion. Check the suggestion against the project instructions. Output can contain private information.
 
 Choose **Preview support report** to inspect a short template, then **Copy report** to put it on the clipboard. Hatch includes its version, Windows, the task and a fixed error category. It leaves out raw output, project names, paths, settings and scripts. Fill in the remaining details yourself before sharing. No issue is submitted automatically.
 
@@ -229,7 +235,10 @@ For help, [open an issue](https://github.com/sklzygit/Hatch/issues/new/choose) w
 
 1. Paste a public link into **Import from GitHub** and select **Check for downloads**.
 2. Check the publisher and project instructions before choosing a Windows file. A filename alone cannot establish compatibility.
-3. Select **Save to Downloads**, then **Show in Downloads**.
+3. Select **Download installer** or **Download file**. You can continue in the background while Hatch stays open.
+4. For an installer, choose **Review installer**. Check the publisher before opening it. Finish setup in Windows and return to Hatch to find the installed app.
+5. For a portable ZIP, review and extract it. Keep the extracted folder in place.
+6. Confirm the program and select **Add to Library**. Use **Show in Library** to find it again.
 
 > **Check the result** — Look for a new Hatch folder under Downloads. You decide whether to run the file.
 
@@ -240,11 +249,11 @@ A source ZIP contains project files. Read the instructions before trying to buil
 <details>
 <summary>File checks, limits and browser downloads</summary>
 
-**Save to Downloads** saves one file at a time, up to 4 GiB, in a new Hatch folder under Downloads. You can cancel while the transfer runs. Hatch checks the size and compares the SHA-256 checksum when GitHub supplies one. A matching checksum does not establish that a program is safe.
+The download button saves one file at a time, up to 4 GiB, in a new Hatch folder under Downloads. You can cancel while the transfer runs. Hatch checks the size and compares the SHA-256 checksum when GitHub supplies one. A matching checksum does not establish that a program is safe.
 
-Choose **Show in Downloads** to inspect the result. You decide whether to open it in Windows. Hatch never starts the installer for you. **Download in browser** uses your browser's download controls and skips Hatch's file checks.
+Choose **Show in Downloads** to inspect the result. You decide whether to open it in Windows. Hatch asks before opening an installer. **Download in browser** uses your browser's download controls and skips Hatch's file checks.
 
-When a release contains only source archives, Hatch shows **Download source ZIP** for that release. The ZIP contains project files. For setup, follow the linked instructions in the project's current README. Hatch can also recognize command-line tools and tools for AI assistants from their introductions. **Work with the source code** opens the folder options for scanning the current default branch, which may differ from the release.
+When a release contains only source archives, Hatch shows **Download source ZIP** for that release. The ZIP contains project files. For setup, follow the linked instructions in the project's current README. Hatch can also recognize command-line tools and tools for AI assistants from their introductions. **Get the source code** opens the folder options for scanning the current default branch, which may differ from the release.
 
 </details>
 
@@ -257,7 +266,7 @@ Expand **Why this recommendation?** in the GitHub preview to see what Hatch foun
 
 ## Save a Windows app
 
-1. In **Apps**, select **Find installed apps**.
+1. In **Installed apps**, select **Find installed apps**.
 2. Choose the installed program. For a portable app, extract it first and use **Choose an .exe**.
 3. Check the path and choose **Save app**.
 4. Select **Launch** on the new app card.
@@ -267,7 +276,7 @@ Expand **Why this recommendation?** in the GitHub preview to see what Hatch foun
 <details>
 <summary>Shortcut storage and moving apps</summary>
 
-Open **Apps** in the sidebar. Select **Find installed apps** to see programs listed in Windows App Paths. The list is local and can be incomplete. Use **Choose an .exe** for a portable program or an app missing from the list. Choose the installed program itself. For an archive, extract the files first.
+Open **Installed apps** in the sidebar. Select **Find installed apps** to see programs listed in Windows App Paths. The list is local and can be incomplete. Use **Choose an .exe** for a portable program or an app missing from the list. Choose the installed program itself. For an archive, extract the files first.
 
 Review the file location and select **Save app**. Hatch remembers the path in apps.json in its local app data folder. **Launch** opens the program currently at that path through Windows. Only save apps in locations you trust. Hatch does not verify the publisher or detect when a file is replaced at the same path. Apps run independently of the project processes that Hatch manages.
 
@@ -277,7 +286,7 @@ Use **Refresh** after moving a program, then **Locate** to reconnect it. **Remov
 
 ## Check for app updates
 
-1. In **Apps**, select **Link GitHub repo** on a saved app.
+1. In **Installed apps**, select **Link GitHub repo** on a saved app.
 2. Confirm the repository belongs to the publisher. Enter the version from the program’s About screen and choose **Save tracking**.
 3. Select **Check GitHub now** to compare your version with the latest stable release.
 4. Review the release notes and back up local data before installing. Confirm the new version under **Edit tracking**.
@@ -285,11 +294,11 @@ Use **Refresh** after moving a program, then **Locate** to reconnect it. **Remov
 <details>
 <summary>Daily checks and custom versions</summary>
 
-In **Apps**, select **Link GitHub repo** on a saved program. Verify the public repository belongs to the publisher. Enter the installed version from the program's About screen and select **Save tracking**. If you came from **Go to Apps** after a download, Hatch suggests that repository. Confirm the correct program and version yourself.
+In **Installed apps**, select **Link GitHub repo** on a saved program. Verify the public repository belongs to the publisher. Enter the installed version from the program's About screen and select **Save tracking**. If you came from **Set up update checks** after a download, Hatch suggests that repository. Confirm the correct program and version yourself.
 
-Select **Check GitHub now** to compare the recorded version with the latest stable GitHub release. Numeric versions such as 1.9 and v1.10.0 can be compared automatically. Review custom version names manually. The optional daily setting checks when Apps opens, at most once per 24 hours automatically. You can always retry manually. Checks send the public repository name to GitHub. Hatch stores the link, version and last check details locally.
+Select **Check GitHub now** to compare the recorded version with the latest stable GitHub release. Numeric versions such as 1.9 and v1.10.0 can be compared automatically. Review custom version names manually. The optional daily setting checks when Installed apps opens, at most once per 24 hours automatically. You can always retry manually. Checks send the public repository name to GitHub. Hatch stores the link, version and last check details locally.
 
-Review the release notes before downloading. Use **Save to Downloads** to keep the file separate from the installed program. Back up any local data and follow the publisher's instructions. An installer you launch can change files. After installation, confirm the version in the program and enter it under **Edit tracking**. If the program moved, use **Locate** to reconnect it. **Unlink repository** stops tracking and leaves the app in your library.
+Review the release notes before downloading. Use the download button to keep the file separate from the installed program. Back up any local data and follow the publisher's instructions. An installer you launch can change files. After installation, confirm the version in the program and enter it under **Edit tracking**. If the program moved, use **Locate** to reconnect it. **Unlink repository** stops tracking and leaves the app in your library.
 
 </details>
 
@@ -298,7 +307,7 @@ Review the release notes before downloading. Use **Save to Downloads** to keep t
 Choose **Updates → Check all** to check GitHub projects and linked apps together. **Stop checks** stops after the current request. Reviewing changes leaves your project files alone. Local edits block applying an update.
 
 1. Stop apps that use the folder. Updating affects the entire repository.
-2. In **Library**, choose **Check for updates**. Confirm the owner, branch and folder.
+2. In **Library**, open the project menu and choose **Check for updates**. Confirm the owner, then expand **Project details** to check the branch and folder.
 3. Select **Check GitHub now** and review incoming changes.
 4. Choose **Update project**. Hatch scans the updated files and shows any setup changes.
 
@@ -313,7 +322,7 @@ Choose **Updates → Check all** to check GitHub projects and linked apps togeth
 
 If the automatic check fails, select **Retry scan**. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.
 
-This workflow supports standard public HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for private or SSH repositories, linked worktrees, custom Git configurations or conflicts.
+This workflow supports standard HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for SSH repositories, linked worktrees, custom Git configurations or conflicts.
 
 </details>
 
@@ -321,7 +330,7 @@ This workflow supports standard public HTTPS GitHub clones with a branch trackin
 
 ### Remove a shortcut
 
-Open **Manage** on the app card and choose **Remove shortcut** to forget a saved program and its GitHub tracking in Hatch. Confirm with **Remove from Apps**. The executable, downloads and project folders stay on disk.
+Choose **Remove** in Installed apps or **Remove from library** in the Library card menu. Select **Undo** to restore the last shortcut and its update tracking. The executable, downloads and project folders stay on disk.
 
 ### Uninstall through Windows
 
@@ -337,11 +346,11 @@ Return to Hatch and choose **Check again**. This checks whether the executable s
 
 ### Hide and restore Hatch
 
-Choose **Hide in tray** to hide Hatch without stopping your projects. Click the Hatch icon near the Windows clock to restore the window. Right-click the icon to see the running project count and project menus. **Show project** opens its Processes view. **Restart** opens a confirmation in Hatch. **Stop** ends that project and its child processes.
+Choose **Hide in tray** to hide Hatch without stopping your projects. Click the Hatch icon near the Windows clock to restore the window. Right-click the icon to see the running project count and project menus. **Show project** opens its Running view. **Restart** opens a confirmation in Hatch. **Stop** ends that project and its child processes.
 
 ### Change what closing the window does
 
-By default, closing the main window quits Hatch. To keep it running instead, open **Settings** and enable **Keep Hatch in the tray when I close the window**. Quit from the tray to end Hatch and its managed projects. Programs launched separately from **Apps** stay open.
+By default, closing the main window quits Hatch. To keep it running instead, open **Settings** and enable **Keep Hatch running when I close the window**. Quit from the tray to end Hatch and its managed projects. Programs launched separately from **Installed apps** stay open.
 
 <details>
 <summary>Other settings</summary>

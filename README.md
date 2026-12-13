@@ -16,24 +16,24 @@ Hatch requires Windows x64 and WebView2. The installer can download WebView2 dur
 
 ## Start with GitHub
 
-1. Choose **Import from GitHub** and paste a public repository link.
-2. Select **Check for downloads**. Hatch checks the latest stable release and looks for setup instructions. Expand **Why this recommendation?** to see what it found.
-3. If you see a Windows download, review the publisher and file before saving. Hatch checks the size and compares SHA-256 when GitHub supplies a digest. You decide whether to run it.
-4. If the release only contains source files, follow the linked setup guide. To work with the code, install Git for Windows, choose a folder and select **Save and scan**. Review each setup step before starting the project.
+1. Paste a public GitHub project link on the welcome screen and select **Check link**. From Library, use **Add to library → Import from GitHub**.
+2. Review the recommended Windows download. Hatch checks the size and compares SHA-256 when GitHub provides a digest.
+3. Review the installer or portable files before proceeding. Choose **Add to Library** to save a shortcut. Opening the app is a separate step.
+4. If there’s no Windows download, read the project instructions or choose **Set up with Hatch** when available. Select a folder, then **Save and scan**.
 
 Hatch can help you find a desktop app inside a larger repository or open a web project in your browser. A passing scan cannot guarantee a project will work. Only run code you trust. Project commands run with your Windows permissions.
 
 ## First run
 
-After **Save and scan**, Hatch guides you through setup and asks before running commands. Choose **Finish later** to pause, then **Continue setup** in Library. Websites run locally and open in your browser. Desktop apps open their own window.
+After **Save and scan**, Hatch guides you through setup and asks before running commands. Choose **Finish later** to pause, then **Finish setup** in Library. Websites run locally and open in your browser. Desktop apps open their own window.
 
-**Hatch Doctor** checks missing tools, incomplete Node packages and broken shortcuts. **Updates** checks projects and linked apps together, with a separate review for each change.
+**Help** checks missing tools, incomplete Node packages and broken shortcuts. **Updates** checks projects and linked apps together, with a separate review for each change.
 
 ## Everyday use
 
 | What you want to do | Where to go |
 | --- | --- |
-| Launch a program you already installed | [Apps](https://openhatch.app/docs.html#save-a-windows-app) remembers installed and portable programs. |
+| Launch a program you already installed | [Installed apps](https://openhatch.app/docs.html#save-a-windows-app) remembers installed and portable programs. |
 | Check for a newer version | [Link a GitHub repo](https://openhatch.app/docs.html#check-for-app-updates) to compare your recorded version with the latest stable release. |
 | Update a project | [Library](https://openhatch.app/docs.html#update-a-project-from-github) shows incoming commits and only applies a reviewed fast-forward to a clean checkout. |
 | Run several projects together | Expand **Launch groups** in Library to review and start a group of two to eight projects. |
@@ -41,7 +41,13 @@ After **Save and scan**, Hatch guides you through setup and asks before running 
 
 ![Hatch project library in dark mode with sample projects](library.png)
 
-Hatch saves your library and settings locally. Private repositories, SSH and branch-specific links are outside the GitHub import workflow. See [the guide](https://openhatch.app/docs.html) for supported tools and limitations.
+## Optional GitHub sign-in
+
+Choose **Sign in** to browse your repositories and stars. For a private project, grant Hatch access on GitHub and select the repository in Hatch. Windows Credential Manager stores your GitHub token and profile on this PC until you sign out. GitHub may ask you to sign in again if access expires or is revoked. Signing out leaves downloaded files and local Library entries on this PC.
+
+For private updates, find the repository in your account during the current session, then choose **Updates → Check all**. Git checks the tracked branch over HTTPS. Review each update before applying it. SSH remotes and importing a specific branch are unsupported.
+
+Hatch saves your library and settings locally. See [the guide](https://openhatch.app/docs.html) for supported tools and limitations.
 
 ## Run the desktop app
 
@@ -87,7 +93,7 @@ Hatch supports optional one-click starts for previously approved commands. To op
 
 The [local browser extension](https://openhatch.app/docs.html#load-the-extension) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
 
-Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Open Hatch once on Windows. If your version has an **Enable links** button under **Import from GitHub**, select it before using a link. Links only prefill the repository address. Hatch waits for you to approve downloads.
+Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Open Hatch once on Windows. Links only prefill the repository address. Hatch waits for you to approve downloads.
 
 ## Use the CLI
 

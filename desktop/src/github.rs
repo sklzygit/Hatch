@@ -41,12 +41,47 @@ pub(crate) fn repository(input: &str) -> Result<(&str, &str), String> {
     Ok((owner, name))
 }
 
-pub(crate) fn git_command() -> Result<Command, String> {
-    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+fn default_git(root: &std::path::Path) -> Option<std::path::PathBuf> {
+    let exe = root.join("Git/cmd/git.exe");
+    (root.is_absolute() && exe.is_file()).then_some(exe)
+}
+
+fn git_path() -> Option<std::path::PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
         .filter(|p| p.is_absolute())
         .map(|p| p.join("git.exe"))
         .find(|p| p.is_file())
-        .ok_or("Install Git for Windows and restart Hatch.")?;
+        .or_else(|| {
+            // A running Hatch process has the old PATH after Windows installs Git.
+            let system = std::env::var_os("ProgramFiles").map(std::path::PathBuf::from);
+            let user = std::env::var_os("LOCALAPPDATA")
+                .map(|p| std::path::PathBuf::from(p).join("Programs"));
+            [system, user]
+                .into_iter()
+                .flatten()
+                .find_map(|root| default_git(&root))
+        })
+}
+
+#[tauri::command]
+pub fn git_available() -> bool {
+    git_path().is_some()
+}
+
+#[cfg(test)]
+#[test]
+fn finds_new_git_without_restarting() {
+    let root = tempfile::tempdir().unwrap();
+    let exe = root.path().join("Git/cmd/git.exe");
+    assert!(default_git(root.path()).is_none());
+    std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+    std::fs::write(&exe, b"fixture").unwrap();
+    assert_eq!(default_git(root.path()), Some(exe));
+    assert!(default_git(std::path::Path::new(".")).is_none());
+}
+
+pub(crate) fn git_command() -> Result<Command, String> {
+    let git = git_path().ok_or("Install Git for Windows and restart Hatch.")?;
     let mut cmd = Command::new(git);
     cmd.current_dir(std::env::temp_dir())
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -89,16 +124,77 @@ pub(crate) fn git_command() -> Result<Command, String> {
     Ok(cmd)
 }
 
+pub(crate) fn authorize(cmd: &mut Command, slug: &str, token: &str) {
+    use base64::Engine;
+    let auth = base64::engine::general_purpose::STANDARD.encode(format!("x-access-token:{token}"));
+    cmd.env("GIT_CONFIG_COUNT", "1")
+        .env(
+            "GIT_CONFIG_KEY_0",
+            format!("http.https://github.com/{slug}.git.extraHeader"),
+        )
+        .env("GIT_CONFIG_VALUE_0", format!("Authorization: Basic {auth}"))
+        .args(["-c", "http.followRedirects=false"]);
+}
+
+#[test]
+fn git_matches_header_only_for_expected_project() {
+    for (url, matched) in [
+        ("https://github.com/owner/project.git", true),
+        ("https://github.com/owner/project.git/info/refs", true),
+        ("https://github.com/owner/project-other.git", false),
+        ("https://github.com/other/project.git", false),
+        ("https://example.org/owner/project.git", false),
+    ] {
+        let mut cmd = git_command().unwrap();
+        authorize(&mut cmd, "owner/project", "test-only");
+        let response = cmd
+            .args(["config", "--get-urlmatch", "http.extraHeader", url])
+            .output()
+            .unwrap();
+        assert_eq!(response.status.success(), matched, "{url}");
+        assert_eq!(response.stdout.is_empty(), !matched);
+    }
+}
+
+#[test]
+fn git_auth_is_scoped_and_never_in_arguments() {
+    let mut cmd = Command::new("git");
+    authorize(&mut cmd, "owner/project", "fixture");
+    let env: std::collections::HashMap<_, _> = cmd
+        .get_envs()
+        .map(|(k, v)| (k.to_str().unwrap(), v.unwrap().to_str().unwrap()))
+        .collect();
+    assert_eq!(
+        env["GIT_CONFIG_KEY_0"],
+        "http.https://github.com/owner/project.git.extraHeader"
+    );
+    assert!(env["GIT_CONFIG_VALUE_0"].starts_with("Authorization: Basic "));
+    assert_eq!(
+        cmd.get_args().collect::<Vec<_>>(),
+        vec!["-c", "http.followRedirects=false"]
+    );
+}
 pub(crate) fn clone_to(
     url: &str,
     parent: &Path,
     log: impl Fn(String) + Sync,
+) -> Result<PathBuf, String> {
+    clone_with_auth(url, parent, log, None)
+}
+pub(crate) fn clone_with_auth(
+    url: &str,
+    parent: &Path,
+    log: impl Fn(String) + Sync,
+    token: Option<&str>,
 ) -> Result<PathBuf, String> {
     let (owner, name) = repository(url)?;
     if !parent.is_absolute() || !parent.is_dir() {
         return Err("Choose an existing parent folder.".into());
     }
     let mut cmd = git_command()?;
+    if let Some(token) = token {
+        authorize(&mut cmd, &format!("{owner}/{name}"), token);
+    }
     let destination = parent.join(name);
     if let Err(e) = fs::create_dir(&destination) {
         if e.kind() == std::io::ErrorKind::AlreadyExists {

@@ -104,14 +104,10 @@ export default function EnvironmentSettings({
         {error && <p role="alert">{error}</p>}
         {(stage === "review" || stage === "saving") && (
           <form ref={form} hidden={busy} autoComplete="off" onSubmit={save}>
+            <p>Leave a field blank to fill it in later.</p>
             <p>
-              Use the project instructions to find these values. Leave a field
-              blank to skip it.
-            </p>
-            <p>
-              Hatch saves these values as plain text in <code>.env</code>. Only
-              enter secrets for a project you trust. The project can read them
-              when it runs.
+              The project can read these values. Hatch saves them in plain text
+              in <code>.env</code>. Only enter secrets if you trust the project.
             </p>
             {missing.map((key) => (
               <label key={key}>

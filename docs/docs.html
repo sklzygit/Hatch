@@ -80,8 +80,7 @@
 <section id="try-it-without-changing-a-project" data-file="guide.md"><div class="intro"><small>Getting started &nbsp; / &nbsp; First project</small><h1>First project</h1></div><p>Practice setup without changing any project files.</p>
 <h3 id="try-it-without-changing-a-project--preview-a-command">Preview a command</h3>
 <ol>
-<li>Open <strong>Settings</strong> and choose <strong>Sample project</strong>.</li>
-<li>Select <strong>View setup plan</strong>.</li>
+<li>Open <strong>Help</strong> and choose <strong>Try a sample project</strong>, or choose <strong>Try an example</strong> on the welcome screen.</li>
 <li>Choose <strong>Preview install</strong>. Read the command Hatch would use.</li>
 </ol>
 <h3 id="try-it-without-changing-a-project--finish-the-example">Finish the example</h3>
@@ -101,21 +100,28 @@
 <blockquote>
 <p><strong>Found a Windows app?</strong> Follow <a href="#get-a-windows-download">Get a Windows download</a>. You can stop here.</p>
 </blockquote>
+<h3 id="work-with-a-repository--sign-in-for-private-projects">Sign in for private projects</h3>
+<ol>
+<li>Select <strong>Sign in</strong> and follow the GitHub device prompt. Approve only a code you requested in Hatch.</li>
+<li>Find the project under <strong>Your repositories</strong>. If it’s missing, check which repositories you granted Hatch access to on GitHub.</li>
+<li>Choose a folder and select <strong>Save and scan</strong>. Hatch remembers your sign-in in Windows Credential Manager. Signing out removes the saved credential. It leaves files and Library entries on this PC.</li>
+<li>After restarting Hatch, find the private project in your account before choosing <strong>Updates → Check all</strong>. Hatch remembers private repositories listed during that session.</li>
+</ol>
 <h3 id="work-with-a-repository--if-only-source-code-is-available">If only source code is available</h3>
 <ol>
 <li>Read the README to check whether the project runs on Windows. Cloning requires Git for Windows.</li>
-<li>Choose <strong>Work with the source code</strong>, then pick an existing parent folder.</li>
+<li>Choose <strong>Get the source code</strong>, then pick an existing parent folder.</li>
 <li>Select <strong>Save and scan</strong>. Hatch creates a new folder. If you already have the project, use <strong>Open project</strong> instead.</li>
 <li>Check the selected folder. Use <strong>Change folder</strong> if the README names another one.</li>
 </ol>
 <h3 id="work-with-a-repository--review-and-start">Review and start</h3>
 <ol>
-<li>Follow <strong>First run</strong> after importing. For an existing folder, open <strong>Setup plan</strong>. Choose <strong>Finish later</strong> to pause and <strong>Continue setup</strong> in Library to resume.</li>
+<li>Follow <strong>First run</strong> after importing. For an existing folder, open <strong>Setup plan</strong>. Choose <strong>Finish later</strong> to pause and <strong>Finish setup</strong> in Library to resume.</li>
 <li>Choose <strong>Add settings</strong> to fill in missing names from <code>.env.example</code>. Blank fields are skipped. Hatch saves values in plain text in <code>.env</code> and checks that Git ignores the file in repositories. Only enter secrets for trusted projects. Never put secrets in public browser settings.</li>
 <li>When checks pass, choose <strong>Review launch</strong>. Read the command before approving it. It runs with your permissions.</li>
 </ol>
 <blockquote>
-<p><strong>What opens?</strong> A desktop app opens a window. For a website, open the local link in <strong>Processes</strong>. Some projects have no launchable app.</p>
+<p><strong>What opens?</strong> A desktop app opens a window. For a website, open the local link in <strong>Running</strong>. Some projects have no launchable app.</p>
 </blockquote>
 <details>
 <summary>How Hatch chooses a folder</summary>
@@ -143,7 +149,7 @@
 <details>
 <summary>Stop a project or read its logs</summary>
 
-<p>Open <strong>Processes</strong> to inspect output, open a detected local server, stop a project or review a restart. Quitting Hatch ends managed projects. Choose <strong>Hide in tray</strong> to keep them running. Expand <strong>Performance and logs</strong> to inspect output. Logs can include secrets. Review output before sharing.</p>
+<p>Open <strong>Running</strong> to inspect output, open a detected local server, stop a project or review a restart. Quitting Hatch ends managed projects. Choose <strong>Hide in tray</strong> to keep them running. Expand <strong>Performance and logs</strong> to inspect output. Logs can include secrets. Review output before sharing.</p>
 </details>
 
 <details>
@@ -157,7 +163,10 @@
 <ol>
 <li>Paste a public link into <strong>Import from GitHub</strong> and select <strong>Check for downloads</strong>.</li>
 <li>Check the publisher and project instructions before choosing a Windows file. A filename alone cannot establish compatibility.</li>
-<li>Select <strong>Save to Downloads</strong>, then <strong>Show in Downloads</strong>.</li>
+<li>Select <strong>Download installer</strong> or <strong>Download file</strong>. You can continue in the background while Hatch stays open.</li>
+<li>For an installer, choose <strong>Review installer</strong>. Check the publisher before opening it. Finish setup in Windows and return to Hatch to find the installed app.</li>
+<li>For a portable ZIP, review and extract it. Keep the extracted folder in place.</li>
+<li>Confirm the program and select <strong>Add to Library</strong>. Use <strong>Show in Library</strong> to find it again.</li>
 </ol>
 <blockquote>
 <p><strong>Check the result</strong> — Look for a new Hatch folder under Downloads. You decide whether to run the file.</p>
@@ -167,9 +176,9 @@
 <details>
 <summary>File checks, limits and browser downloads</summary>
 
-<p><strong>Save to Downloads</strong> saves one file at a time, up to 4 GiB, in a new Hatch folder under Downloads. You can cancel while the transfer runs. Hatch checks the size and compares the SHA-256 checksum when GitHub supplies one. A matching checksum does not establish that a program is safe.</p>
-<p>Choose <strong>Show in Downloads</strong> to inspect the result. You decide whether to open it in Windows. Hatch never starts the installer for you. <strong>Download in browser</strong> uses your browser&#39;s download controls and skips Hatch&#39;s file checks.</p>
-<p>When a release contains only source archives, Hatch shows <strong>Download source ZIP</strong> for that release. The ZIP contains project files. For setup, follow the linked instructions in the project&#39;s current README. Hatch can also recognize command-line tools and tools for AI assistants from their introductions. <strong>Work with the source code</strong> opens the folder options for scanning the current default branch, which may differ from the release.</p>
+<p>The download button saves one file at a time, up to 4 GiB, in a new Hatch folder under Downloads. You can cancel while the transfer runs. Hatch checks the size and compares the SHA-256 checksum when GitHub supplies one. A matching checksum does not establish that a program is safe.</p>
+<p>Choose <strong>Show in Downloads</strong> to inspect the result. You decide whether to open it in Windows. Hatch asks before opening an installer. <strong>Download in browser</strong> uses your browser&#39;s download controls and skips Hatch&#39;s file checks.</p>
+<p>When a release contains only source archives, Hatch shows <strong>Download source ZIP</strong> for that release. The ZIP contains project files. For setup, follow the linked instructions in the project&#39;s current README. Hatch can also recognize command-line tools and tools for AI assistants from their introductions. <strong>Get the source code</strong> opens the folder options for scanning the current default branch, which may differ from the release.</p>
 </details>
 
 <details>
@@ -180,15 +189,15 @@
 
 <div class="pager"><a href="#work-with-a-repository">← Import from GitHub</a><a href="#desktop-apps-and-websites">Next → Desktop apps and websites</a></div></section>
 <section id="desktop-apps-and-websites" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Desktop apps and websites</small><h1>Desktop apps and websites</h1></div><h3 id="desktop-apps-and-websites--what-opens-when-you-launch">What opens when you launch</h3>
-<p>For npm projects, Hatch recognizes common Tauri and Electron launch scripts and prioritizes the desktop window over a web preview. The app may use a local server internally. Leave Hatch open during the first build. For a website, localhost means the server is on your own computer. Open its link from Processes. Libraries, unsupported frameworks and custom build systems may have no app to start. Use <strong>Just want to use the app?</strong> in the import window to check for a download from the author.</p>
+<p>For npm projects, Hatch recognizes common Tauri and Electron launch scripts and prioritizes the desktop window over a web preview. The app may use a local server internally. Leave Hatch open during the first build. For a website, localhost means the server is on your own computer. Choose <strong>Open in browser</strong> in <strong>Running</strong>. Libraries, unsupported frameworks and custom build systems may have no app to start. Use <strong>Just want to use the app?</strong> in the import window to check for a download from the author.</p>
 <h3 id="desktop-apps-and-websites--start-again-from-library">Start again from Library</h3>
-<p>When reviewing a command, opt into <strong>one-click starts</strong> to enable <strong>Start now</strong> in Library. Hatch rescans the folder and checks a fingerprint of the displayed command before each quick start. This does not verify the contents of project files. Only opt in for trusted folders. Reviewing and starting again with the box unchecked clears the preference.</p>
+<p>When reviewing a command, opt into <strong>one-click starts</strong> to enable <strong>Open</strong> in Library. Hatch rescans the folder and checks a fingerprint of the displayed command before each quick start. This does not verify the contents of project files. Only opt in for trusted folders. Reviewing and starting again with the box unchecked clears the preference.</p>
 <h3 id="desktop-apps-and-websites--update-hatch-itself">Update Hatch itself</h3>
-<p>Expand <strong>Updates</strong> in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.</p>
+<p>Expand <strong>Hatch updates</strong> in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.</p>
 <div class="pager"><a href="#get-a-windows-download">← Get a Windows download</a><a href="#open-with-hatch">Next → Open with Hatch</a></div></section>
 <section id="open-with-hatch" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Open with Hatch</small><h1>Open with Hatch</h1></div><h3 id="open-with-hatch--open-a-project-link">Open a project link</h3>
 <ol>
-<li>Start Hatch on Windows. New builds register links for your Windows account automatically. In v0.4.0, choose <strong>Import from GitHub → Open with Hatch links → Enable links</strong> first.</li>
+<li>Start Hatch on Windows. Hatch registers links for your Windows account automatically.</li>
 <li>Visit the <a href="https://openhatch.app/open.html">badge generator</a> and paste a public GitHub repository address.</li>
 <li>Select <strong>Open in Hatch</strong> and confirm the browser prompt.</li>
 </ol>
@@ -205,7 +214,7 @@
 
 <div class="pager"><a href="#desktop-apps-and-websites">← Desktop apps and websites</a><a href="#save-a-windows-app">Next → App library</a></div></section>
 <section id="save-a-windows-app" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; App library</small><h1>App library</h1></div><ol>
-<li>In <strong>Apps</strong>, select <strong>Find installed apps</strong>.</li>
+<li>In <strong>Installed apps</strong>, select <strong>Find installed apps</strong>.</li>
 <li>Choose the installed program. For a portable app, extract it first and use <strong>Choose an .exe</strong>.</li>
 <li>Check the path and choose <strong>Save app</strong>.</li>
 <li>Select <strong>Launch</strong> on the new app card.</li>
@@ -216,14 +225,14 @@
 <details>
 <summary>Shortcut storage and moving apps</summary>
 
-<p>Open <strong>Apps</strong> in the sidebar. Select <strong>Find installed apps</strong> to see programs listed in Windows App Paths. The list is local and can be incomplete. Use <strong>Choose an .exe</strong> for a portable program or an app missing from the list. Choose the installed program itself. For an archive, extract the files first.</p>
+<p>Open <strong>Installed apps</strong> in the sidebar. Select <strong>Find installed apps</strong> to see programs listed in Windows App Paths. The list is local and can be incomplete. Use <strong>Choose an .exe</strong> for a portable program or an app missing from the list. Choose the installed program itself. For an archive, extract the files first.</p>
 <p>Review the file location and select <strong>Save app</strong>. Hatch remembers the path in apps.json in its local app data folder. <strong>Launch</strong> opens the program currently at that path through Windows. Only save apps in locations you trust. Hatch does not verify the publisher or detect when a file is replaced at the same path. Apps run independently of the project processes that Hatch manages.</p>
 <p>Use <strong>Refresh</strong> after moving a program, then <strong>Locate</strong> to reconnect it. <strong>Remove from Apps</strong> forgets the shortcut and leaves the program and its files in place.</p>
 </details>
 
 <div class="pager"><a href="#open-with-hatch">← Open with Hatch</a><a href="#check-for-app-updates">Next → Check for app updates</a></div></section>
 <section id="check-for-app-updates" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Check for app updates</small><h1>Check for app updates</h1></div><ol>
-<li>In <strong>Apps</strong>, select <strong>Link GitHub repo</strong> on a saved app.</li>
+<li>In <strong>Installed apps</strong>, select <strong>Link GitHub repo</strong> on a saved app.</li>
 <li>Confirm the repository belongs to the publisher. Enter the version from the program’s About screen and choose <strong>Save tracking</strong>.</li>
 <li>Select <strong>Check GitHub now</strong> to compare your version with the latest stable release.</li>
 <li>Review the release notes and back up local data before installing. Confirm the new version under <strong>Edit tracking</strong>.</li>
@@ -231,16 +240,16 @@
 <details>
 <summary>Daily checks and custom versions</summary>
 
-<p>In <strong>Apps</strong>, select <strong>Link GitHub repo</strong> on a saved program. Verify the public repository belongs to the publisher. Enter the installed version from the program&#39;s About screen and select <strong>Save tracking</strong>. If you came from <strong>Go to Apps</strong> after a download, Hatch suggests that repository. Confirm the correct program and version yourself.</p>
-<p>Select <strong>Check GitHub now</strong> to compare the recorded version with the latest stable GitHub release. Numeric versions such as 1.9 and v1.10.0 can be compared automatically. Review custom version names manually. The optional daily setting checks when Apps opens, at most once per 24 hours automatically. You can always retry manually. Checks send the public repository name to GitHub. Hatch stores the link, version and last check details locally.</p>
-<p>Review the release notes before downloading. Use <strong>Save to Downloads</strong> to keep the file separate from the installed program. Back up any local data and follow the publisher&#39;s instructions. An installer you launch can change files. After installation, confirm the version in the program and enter it under <strong>Edit tracking</strong>. If the program moved, use <strong>Locate</strong> to reconnect it. <strong>Unlink repository</strong> stops tracking and leaves the app in your library.</p>
+<p>In <strong>Installed apps</strong>, select <strong>Link GitHub repo</strong> on a saved program. Verify the public repository belongs to the publisher. Enter the installed version from the program&#39;s About screen and select <strong>Save tracking</strong>. If you came from <strong>Set up update checks</strong> after a download, Hatch suggests that repository. Confirm the correct program and version yourself.</p>
+<p>Select <strong>Check GitHub now</strong> to compare the recorded version with the latest stable GitHub release. Numeric versions such as 1.9 and v1.10.0 can be compared automatically. Review custom version names manually. The optional daily setting checks when Installed apps opens, at most once per 24 hours automatically. You can always retry manually. Checks send the public repository name to GitHub. Hatch stores the link, version and last check details locally.</p>
+<p>Review the release notes before downloading. Use the download button to keep the file separate from the installed program. Back up any local data and follow the publisher&#39;s instructions. An installer you launch can change files. After installation, confirm the version in the program and enter it under <strong>Edit tracking</strong>. If the program moved, use <strong>Locate</strong> to reconnect it. <strong>Unlink repository</strong> stops tracking and leaves the app in your library.</p>
 </details>
 
 <div class="pager"><a href="#save-a-windows-app">← App library</a><a href="#update-a-project-from-github">Next → Update a project from GitHub</a></div></section>
 <section id="update-a-project-from-github" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Update a project from GitHub</small><h1>Update a project from GitHub</h1></div><p>Choose <strong>Updates → Check all</strong> to check GitHub projects and linked apps together. <strong>Stop checks</strong> stops after the current request. Reviewing changes leaves your project files alone. Local edits block applying an update.</p>
 <ol>
 <li>Stop apps that use the folder. Updating affects the entire repository.</li>
-<li>In <strong>Library</strong>, choose <strong>Check for updates</strong>. Confirm the owner, branch and folder.</li>
+<li>In <strong>Library</strong>, open the project menu and choose <strong>Check for updates</strong>. Confirm the owner, then expand <strong>Project details</strong> to check the branch and folder.</li>
 <li>Select <strong>Check GitHub now</strong> and review incoming changes.</li>
 <li>Choose <strong>Update project</strong>. Hatch scans the updated files and shows any setup changes.</li>
 </ol>
@@ -253,12 +262,12 @@
 <p><strong>Check GitHub now</strong> fetches the latest branch history. It refreshes Git&#39;s record of the remote branch and leaves project files alone. Review the incoming commit count, up to ten recent commit summaries and a summary of up to fifteen changed files. For a full review, inspect the changes in your Git client.</p>
 <p><strong>Update project</strong> moves the branch to the reviewed commit only when Git can fast-forward. Hatch checks again for local changes and stops if the review is stale. It won&#39;t discard your edits, combine diverged histories, or push commits. If you see a warning, save local work in Git or ask a maintainer for help. Do not delete unfamiliar files to clear a warning.</p>
 <p>If the automatic check fails, select <strong>Retry scan</strong>. One-click starts for saved projects in this repository need fresh approval. Updating does not install dependencies or launch code.</p>
-<p>This workflow supports standard public HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for private or SSH repositories, linked worktrees, custom Git configurations or conflicts.</p>
+<p>This workflow supports standard HTTPS GitHub clones with a branch tracking the same branch name on origin. Use your Git client for SSH repositories, linked worktrees, custom Git configurations or conflicts.</p>
 </details>
 
 <div class="pager"><a href="#check-for-app-updates">← Check for app updates</a><a href="#uninstall-a-windows-app">Next → Uninstall a Windows app</a></div></section>
 <section id="uninstall-a-windows-app" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Uninstall a Windows app</small><h1>Uninstall a Windows app</h1></div><h3 id="uninstall-a-windows-app--remove-a-shortcut">Remove a shortcut</h3>
-<p>Open <strong>Manage</strong> on the app card and choose <strong>Remove shortcut</strong> to forget a saved program and its GitHub tracking in Hatch. Confirm with <strong>Remove from Apps</strong>. The executable, downloads and project folders stay on disk.</p>
+<p>Choose <strong>Remove</strong> in Installed apps or <strong>Remove from library</strong> in the Library card menu. Select <strong>Undo</strong> to restore the last shortcut and its update tracking. The executable, downloads and project folders stay on disk.</p>
 <h3 id="uninstall-a-windows-app--uninstall-through-windows">Uninstall through Windows</h3>
 <p>To uninstall the program from Windows, choose <strong>Manage &gt; Uninstall</strong> on its Apps card. Hatch checks Windows registration details locally. A program may use the saved executable as its icon, and several applications may share a folder. Treat matches as suggestions. Confirm the publisher, program name and version yourself. If the program is portable or missing from the list, check the publisher&#39;s instructions before removing any files.</p>
 <p>Save your work, close the program and back up important data. Select <strong>Open Installed apps</strong>. Windows opens its settings page. Find the correct entry and choose <strong>Uninstall</strong> there. Read the publisher&#39;s prompts and choose to keep data and settings if offered. Hatch cannot predict or control which files the uninstaller removes.</p>
@@ -266,16 +275,16 @@
 <p>Return to Hatch and choose <strong>Check again</strong>. This checks whether the executable still exists at its saved path. An unavailable file can also mean the program moved. Choose <strong>Review shortcut removal</strong> if you&#39;re ready to forget it, or close the review and use <strong>Locate</strong> to reconnect a moved program.</p>
 <div class="pager"><a href="#update-a-project-from-github">← Update a project from GitHub</a><a href="#keep-projects-running-in-the-tray">Next → Keep projects running in the tray</a></div></section>
 <section id="keep-projects-running-in-the-tray" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Keep projects running in the tray</small><h1>Keep projects running in the tray</h1></div><h3 id="keep-projects-running-in-the-tray--hide-and-restore-hatch">Hide and restore Hatch</h3>
-<p>Choose <strong>Hide in tray</strong> to hide Hatch without stopping your projects. Click the Hatch icon near the Windows clock to restore the window. Right-click the icon to see the running project count and project menus. <strong>Show project</strong> opens its Processes view. <strong>Restart</strong> opens a confirmation in Hatch. <strong>Stop</strong> ends that project and its child processes.</p>
+<p>Choose <strong>Hide in tray</strong> to hide Hatch without stopping your projects. Click the Hatch icon near the Windows clock to restore the window. Right-click the icon to see the running project count and project menus. <strong>Show project</strong> opens its Running view. <strong>Restart</strong> opens a confirmation in Hatch. <strong>Stop</strong> ends that project and its child processes.</p>
 <h3 id="keep-projects-running-in-the-tray--change-what-closing-the-window-does">Change what closing the window does</h3>
-<p>By default, closing the main window quits Hatch. To keep it running instead, open <strong>Settings</strong> and enable <strong>Keep Hatch in the tray when I close the window</strong>. Quit from the tray to end Hatch and its managed projects. Programs launched separately from <strong>Apps</strong> stay open.</p>
+<p>By default, closing the main window quits Hatch. To keep it running instead, open <strong>Settings</strong> and enable <strong>Keep Hatch running when I close the window</strong>. Quit from the tray to end Hatch and its managed projects. Programs launched separately from <strong>Installed apps</strong> stay open.</p>
 <details>
 <summary>Other settings</summary>
 
 <p>For setup versions and tools, expand <strong>Technical details</strong> on the project overview. <strong>Settings</strong> also includes the sample project, feedback, Hatch updates and <strong>Open by folder path</strong>.</p>
 </details>
 <div class="pager"><a href="#uninstall-a-windows-app">← Uninstall a Windows app</a><a href="#troubleshooting">Next → Troubleshooting</a></div></section>
-<section id="troubleshooting" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Troubleshooting</small><h1>Troubleshooting</h1></div><p>Open <strong>Hatch Doctor</strong>, select a project and choose <strong>Check project</strong>. Review any suggested repair before approving. For a missing program, choose <strong>Locate program</strong>, select its new executable and confirm the path. After a failed launch, <strong>Processes</strong> shows troubleshooting suggestions and a route back to setup.</p>
+<section id="troubleshooting" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Troubleshooting</small><h1>Troubleshooting</h1></div><p>Open <strong>Help</strong>, select a project and choose <strong>Check project</strong>. Review any suggested repair before approving. For a missing program, choose <strong>Locate app</strong>, select its new executable and confirm the path. After a failed launch, <strong>Running</strong> shows troubleshooting suggestions and a route back to setup.</p>
 <h3 id="troubleshooting--find-the-problem">Find the problem</h3>
 <table>
 <thead>
@@ -306,7 +315,7 @@
 </tr>
 </tbody></table>
 <h3 id="troubleshooting--get-help">Get help</h3>
-<p>After a failed clone or install, or in <strong>Processes</strong>, Hatch checks the available output locally for familiar errors. Expand <strong>Matching output</strong> to see the line behind a suggestion. Check the suggestion against the project instructions. Output can contain private information.</p>
+<p>After a failed clone or install, or in <strong>Running</strong>, Hatch checks the available output locally for familiar errors. Expand <strong>Matching output</strong> to see the line behind a suggestion. Check the suggestion against the project instructions. Output can contain private information.</p>
 <p>Choose <strong>Preview support report</strong> to inspect a short template, then <strong>Copy report</strong> to put it on the clipboard. Hatch includes its version, Windows, the task and a fixed error category. It leaves out raw output, project names, paths, settings and scripts. Fill in the remaining details yourself before sharing. No issue is submitted automatically.</p>
 <p>For help, <a href="https://github.com/sklzygit/Hatch/issues/new/choose">open an issue</a> with a minimal example. Redact user names, paths and credentials.</p>
 <div class="pager"><a href="#keep-projects-running-in-the-tray">← Keep projects running in the tray</a><a href="#set-up-the-desktop-app">Next → Set up the desktop app</a></div></section>
@@ -346,7 +355,7 @@
 <li>Choose <strong>Open terminal</strong>. Windows Command Prompt opens inside Hatch.</li>
 <li>Type only commands you trust. To stop a command, choose <strong>Interrupt</strong> or press <code>Ctrl+C</code>.</li>
 </ol>
-<p>Resize from the lower corner. Press Escape to focus <strong>Close</strong>. Closing the terminal ends its process tree. For read-only output use <strong>Processes</strong>.</p>
+<p>Resize from the lower corner. Press Escape to focus <strong>Close</strong>. Closing the terminal ends its process tree. For read-only output use <strong>Running</strong>.</p>
 <div class="pager"><a href="#command-line">← Command line</a><a href="#project-tools">Next → Project tools</a></div></section>
 <section id="project-tools" data-file="guide.md"><div class="intro"><small>Advanced &nbsp; / &nbsp; Project tools</small><h1>Project tools</h1></div><h3 id="project-tools--choose-a-local-tool">Choose a local tool</h3>
 <p>Expand <strong>Choose project tools</strong> to pick an installed Python, Node.js, Go or Rust toolchain. Hatch checks PATH and common installations such as nvm, fnm, Volta, pyenv, uv and rustup. Choices apply only to this folder during the current Hatch session. The Windows default option clears the selection. An existing Python .venv still takes priority for launching scripts.</p>

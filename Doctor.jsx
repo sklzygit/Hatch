@@ -10,6 +10,7 @@ import { nextStep } from "./setup.js";
 import { doctorResult } from "./projects.js";
 
 export default function Doctor({
+  resources,
   Install,
   projects,
   open,
@@ -26,8 +27,10 @@ export default function Doctor({
   async function check(path) {
     const n = ++serial.current;
     setChecking(true);
-    setResult(null);
-    fail("");
+    if (path) {
+      setResult(null);
+      fail("");
+    }
     setShortcuts(null);
     const [appCheck, scan] = await Promise.allSettled([
       invoke("check_shortcuts"),
@@ -54,14 +57,11 @@ export default function Doctor({
   const guide = result && nextStep(result);
   const missing = shortcuts && shortcuts.filter((a) => !a.ready);
   return (
-    <div className="library doctor">
-      <h1>Hatch Doctor</h1>
-      <p>
-        Check a project and your saved app shortcuts. Checks only read files.
-        Review each fix before it runs.
-      </p>
+    <div className="library doctor helpPage">
+      <h1>Help</h1>
       <div className="panel">
-        <h2>Project setup</h2>
+        <h2>Project won’t start?</h2>
+        <p>Check what’s missing before changing anything.</p>
         {projects.length ? (
           <>
             <div className="doctorTools">
@@ -77,7 +77,9 @@ export default function Doctor({
               >
                 {projects.map((p) => (
                   <option key={p.path} value={p.path}>
-                    {p.name}
+                    {projects.filter((x) => x.name === p.name).length > 1
+                      ? p.name + " · " + p.path
+                      : p.name}
                   </option>
                 ))}
               </select>
@@ -94,7 +96,10 @@ export default function Doctor({
                     : "Check project"}
               </button>
             </div>
-            <small className="location">{selected}</small>
+            <details className="helpLocation">
+              <summary>Folder location</summary>
+              <small className="location">{selected}</small>
+            </details>
           </>
         ) : (
           <button onClick={() => open()}>Choose a project folder</button>
@@ -118,29 +123,36 @@ export default function Doctor({
             </h3>
             <p>
               {outcome.incomplete
-                ? "Some required packages could not be found. " +
+                ? "Some files this project needs are missing. " +
                   (guide.action === "packages"
                     ? "Review the repair before launching."
                     : guide.text)
                 : outcome.ok
-                  ? outcome.message
+                  ? result.scripts?.length
+                    ? "You can review how to start this project."
+                    : outcome.message
                   : guide.text}
             </p>
-            {outcome.incomplete && (
-              <p>
-                Missing packages (up to five) —{" "}
-                {result.missingPackages.join(", ")}
-              </p>
+            {(outcome.incomplete || outcome.failed.length > 0) && (
+              <details>
+                <summary>Check details</summary>
+                {outcome.incomplete && (
+                  <p>
+                    Missing packages (up to five) —{" "}
+                    {result.missingPackages.join(", ")}
+                  </p>
+                )}
+                {outcome.failed
+                  .filter(
+                    (c) => !outcome.incomplete || c.name !== "Project packages",
+                  )
+                  .map((c, i) => (
+                    <p key={i}>
+                      <strong>{c.name}</strong> {c.detail}
+                    </p>
+                  ))}
+              </details>
             )}
-            {outcome.failed
-              .filter(
-                (c) => !outcome.incomplete || c.name !== "Project packages",
-              )
-              .map((c, i) => (
-                <p key={i}>
-                  <strong>{c.name}</strong> {c.detail}
-                </p>
-              ))}
             <Install
               key={result.path}
               report={result}
@@ -160,36 +172,54 @@ export default function Doctor({
         )}
       </div>
       <div className="panel">
-        <h2>App shortcuts</h2>
+        <h2>Installed apps</h2>
         {checking ? (
-          <p role="status">Checking saved paths…</p>
+          <p role="status">Checking shortcuts…</p>
         ) : shortcuts === false ? (
-          <p>Couldn’t read saved shortcuts.</p>
+          <>
+            <p role="alert">Hatch couldn’t check your shortcuts.</p>
+            <button onClick={() => check("")}>Try again</button>
+          </>
         ) : missing?.length ? (
           <>
             <p>
-              {missing.length} unavailable. Locate a moved program to reconnect
-              it.
+              {missing.length === 1
+                ? "Hatch can’t find this app. Choose its new location."
+                : "Hatch can’t find these apps. Choose the new location for each one."}
             </p>
             {missing.map((a) => (
-              <div key={a.path}>
-                <small className="location">{a.path}</small>
-                <button onClick={() => apps(a.path)}>Locate program</button>
+              <div className="shortcutFix" key={a.path}>
+                <div>
+                  <strong>
+                    {a.path
+                      .split(/[\\/]/)
+                      .pop()
+                      .replace(/\.exe$/i, "")}
+                  </strong>
+                  <details>
+                    <summary>Previous location</summary>
+                    <small className="location">{a.path}</small>
+                  </details>
+                </div>
+                <button onClick={() => apps(a.path)}>
+                  Locate app
+                  <ArrowRight />
+                </button>
               </div>
             ))}
           </>
         ) : (
           <p>
             {shortcuts?.length
-              ? "All saved programs were found."
-              : "No saved apps yet."}
+              ? "All saved apps were found."
+              : "No apps saved yet."}
           </p>
         )}
         <button disabled={checking} onClick={() => apps(null)}>
-          Open Apps
-          <ArrowRight />
+          Manage installed apps <ArrowRight />
         </button>
       </div>
+      {resources}
     </div>
   );
 }

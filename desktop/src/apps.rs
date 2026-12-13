@@ -10,8 +10,13 @@ use windows_sys::Win32::UI::{Controls::Dialogs::*, Shell::ShellExecuteW};
 use winreg::{enums::*, RegKey};
 
 #[derive(Default)]
-pub struct Library(Mutex<Vec<String>>);
+pub struct Library(Mutex<Vec<String>>, Mutex<Option<(usize, String)>>);
 
+impl Library {
+    pub fn allow_downloads(&self, paths: &[String]) {
+        self.0.lock().unwrap().extend_from_slice(paths)
+    }
+}
 fn valid(path: &str) -> bool {
     let p = Path::new(path);
     matches!(p.components().next(),Some(std::path::Component::Prefix(x)) if matches!(x.kind(),std::path::Prefix::Disk(_)))
@@ -29,30 +34,89 @@ fn index(list: &[String], path: &str) -> Option<usize> {
     list.iter()
         .position(|p| p.to_lowercase() == path.to_lowercase())
 }
-fn registered() -> Vec<String> {
-    let mut found = Vec::new();
-    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+
+fn visit_entries(branch: &str, mut visit: impl FnMut(RegKey)) {
+    for hive in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
         for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
-            let Ok(key) = RegKey::predef(root).open_subkey_with_flags(
-                r"Software\Microsoft\Windows\CurrentVersion\App Paths",
+            let Ok(root) = RegKey::predef(hive).open_subkey_with_flags(
+                format!(r"Software\Microsoft\Windows\CurrentVersion\{branch}"),
                 KEY_READ | view,
             ) else {
                 continue;
             };
-            for name in key.enum_keys().flatten() {
-                let Ok(raw) = key
-                    .open_subkey_with_flags(&name, KEY_READ | view)
-                    .and_then(|k| k.get_value::<String, _>(""))
-                else {
-                    continue;
-                };
-                let path = raw.trim().trim_matches('"');
-                if ready(path) && index(&found, path).is_none() {
-                    found.push(path.to_owned());
+            for id in root.enum_keys().flatten() {
+                if let Ok(key) = root.open_subkey_with_flags(id, KEY_READ | view) {
+                    visit(key);
                 }
             }
         }
     }
+}
+
+// Only consider existing program files, never uninstall commands or icon arguments.
+fn installed_path(name: &str, icon: &str, folder: &str) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let icon = icon
+        .rsplit_once(',')
+        .filter(|(_, n)| n.trim().parse::<i32>().is_ok())
+        .map_or(icon, |(p, _)| p)
+        .trim()
+        .trim_matches('"');
+    let usable = |path: &str| {
+        if !valid(path) {
+            return false;
+        }
+        let Some(stem) = Path::new(path).file_stem().and_then(|x| x.to_str()) else {
+            return false;
+        };
+        let stem = stem.to_lowercase();
+        ![
+            "unins", "setup", "install", "update", "helper", "crash", "msiexec",
+        ]
+        .iter()
+        .any(|token| stem.starts_with(token) || stem.ends_with(token))
+            && ready(path)
+    };
+    if usable(icon) {
+        return Some(icon.to_owned());
+    }
+    // A missing icon can still have a matching executable directly in InstallLocation.
+    if name.contains(['/', '\\', ':', '"']) {
+        return None;
+    }
+    let candidate = Path::new(folder.trim().trim_matches('"')).join(format!("{name}.exe"));
+    let path = candidate.to_str()?;
+    usable(path).then(|| path.to_owned())
+}
+
+fn registered() -> Vec<String> {
+    let mut found = Vec::new();
+    visit_entries("App Paths", |key| {
+        if let Ok(raw) = key.get_value::<String, _>("") {
+            let path = raw.trim().trim_matches('"');
+            if ready(path) && index(&found, path).is_none() {
+                found.push(path.to_owned())
+            }
+        }
+    });
+    visit_entries("Uninstall", |key| {
+        if key.get_value::<u32, _>("SystemComponent").unwrap_or(0) != 0 {
+            return;
+        }
+        let field = |name: &str| key.get_value::<String, _>(name).unwrap_or_default();
+        if let Some(path) = installed_path(
+            &field("DisplayName"),
+            &field("DisplayIcon"),
+            &field("InstallLocation"),
+        ) {
+            if index(&found, &path).is_none() {
+                found.push(path)
+            }
+        }
+    });
     found
 }
 
@@ -193,18 +257,51 @@ fn update(
     Ok(())
 }
 
+fn edit_saved(
+    state: &Library,
+    path: &Path,
+    old: Option<String>,
+    new: Option<String>,
+    restore: bool,
+) -> Result<Vec<String>, String> {
+    let options = state.0.lock().unwrap().clone();
+
+    let list = {
+        let mut last = state.1.lock().unwrap();
+        let mut list = read(path)?;
+        let removed = if restore {
+            let (pos, saved) = last.as_ref().ok_or("Nothing to restore.")?;
+            if new.as_ref() != Some(saved) || old.is_some() || index(&list, saved).is_some() {
+                return Err("This shortcut can no longer be restored.".into());
+            }
+            list.insert((*pos).min(list.len()), saved.clone());
+            None
+        } else {
+            let removed = old
+                .as_ref()
+                .filter(|_| new.is_none())
+                .and_then(|p| index(&list, p))
+                .map(|i| (i, list[i].clone()));
+            update(&mut list, &options, old, new)?;
+            removed
+        };
+        write(path, &list).map_err(|e| e.to_string())?;
+        *last = removed;
+        list
+    };
+
+    Ok(list)
+}
+
 #[tauri::command]
 pub async fn edit_app(
     app: tauri::AppHandle,
     state: State<'_, Library>,
     old: Option<String>,
     new: Option<String>,
+    restore: Option<bool>,
 ) -> Result<Vec<Value>, String> {
-    let options = state.0.lock().unwrap().clone();
-    let path = file(&app)?;
-    let mut list = read(&path)?;
-    update(&mut list, &options, old, new)?;
-    write(&path, &list).map_err(|e| e.to_string())?;
+    let list = edit_saved(&state, &file(&app)?, old, new, restore.unwrap_or(false))?;
     tauri::async_runtime::spawn_blocking(move || describe(list))
         .await
         .map_err(|e| e.to_string())
@@ -218,9 +315,12 @@ fn launch(library: &Path, path: String) -> Result<(), String> {
     if !read(library)?.contains(&path) || !ready(&path) {
         return Err("App unavailable. Locate the program again.".into());
     }
+    shell_open(&path)
+}
+pub fn shell_open(path: &str) -> Result<(), String> {
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<_>>();
-    let dir = wide(Path::new(&path).parent().unwrap().to_str().unwrap());
-    let exe = wide(&path);
+    let dir = wide(Path::new(path).parent().unwrap().to_str().unwrap());
+    let exe = wide(path);
     // SAFETY: absolute local executable and working directory are NUL terminated.
     // Use the Windows shell with no arguments to retain its normal prompts.
     let status = unsafe {
@@ -242,6 +342,28 @@ fn launch(library: &Path, path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn undo_restores_only_the_last_shortcut_once_in_its_original_position() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("apps.json");
+        let state = Library::default();
+        let original: Vec<String> = ["First", "Second", "Third"]
+            .iter()
+            .map(|name| format!(r"C:\Demo\{name}.exe"))
+            .collect();
+        write(&path, &original).unwrap();
+        let remove = |i: usize| edit_saved(&state, &path, Some(original[i].clone()), None, false);
+        let undo = |i: usize| edit_saved(&state, &path, None, Some(original[i].clone()), true);
+        assert!(undo(1).is_err());
+        remove(0).unwrap();
+        remove(1).unwrap();
+        assert!(undo(0).is_err());
+        assert_eq!(read(&path).unwrap(), original[2..]);
+        assert_eq!(undo(1).unwrap(), original[1..]);
+        assert!(undo(1).is_err());
+        assert_eq!(read(&path).unwrap(), original[1..]);
+    }
 
     #[test]
     #[ignore = "compiles and launches a local Windows test program"]
@@ -274,6 +396,107 @@ mod tests {
             }
         }
         panic!("The test app did not start in its folder");
+    }
+    #[test]
+    #[ignore = "requires HATCH_TEST_MAKENSIS and rustc, runs a temporary fixture installer"]
+    fn temporary_installer_lifecycle() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let app_dir = root.join("fixture");
+        let exe = app_dir.join("Example.exe");
+        let path = exe.display().to_string();
+        let library = root.join("library.json");
+        let setup = root.join("setup.exe");
+        fs::write(
+            root.join("setup.nsi"),
+            r#"
+Unicode true
+Name "Hatch QA"
+OutFile "setup.exe"
+RequestExecutionLevel user
+SilentInstall silent
+SilentUnInstall silent
+Section
+  IfFileExists "$EXEDIR\cancel" 0 +3
+  SetErrorLevel 2
+  Quit
+  StrCpy $INSTDIR "$EXEDIR\fixture"
+  SetOutPath "$INSTDIR"
+  File "Example.exe"
+  WriteUninstaller "$INSTDIR\remove.exe"
+SectionEnd
+Section "Uninstall"
+  Delete "$INSTDIR\Example.exe"
+  Delete "$INSTDIR\remove.exe"
+SectionEnd
+"#,
+        )
+        .unwrap();
+        for version in ["first", "upgraded"] {
+            fs::write(
+                root.join("app.rs"),
+                format!(
+                    r#"#![windows_subsystem="windows"]
+fn main(){{std::fs::write("opened","{version}").unwrap();}}"#
+                ),
+            )
+            .unwrap();
+            let run = |cmd: &std::ffi::OsStr, args: &[&str]| {
+                std::process::Command::new(cmd)
+                    .args(args)
+                    .current_dir(root)
+                    .output()
+                    .unwrap()
+                    .status
+            };
+            assert!(run(
+                std::ffi::OsStr::new("rustc"),
+                &["app.rs", "-o", "Example.exe"]
+            )
+            .success());
+            assert!(run(
+                &std::env::var_os("HATCH_TEST_MAKENSIS").unwrap(),
+                &["/V1", "setup.nsi"]
+            )
+            .success());
+            assert!(
+                crate::publisher::check(&setup, &fs::File::open(&setup).unwrap())
+                    .unwrap()
+                    .is_none()
+            );
+            if version == "first" {
+                fs::write(root.join("cancel"), "").unwrap();
+                assert_eq!(run(setup.as_os_str(), &[]).code(), Some(2));
+                assert!(!exe.exists());
+                fs::remove_file(root.join("cancel")).unwrap();
+            }
+            assert!(run(setup.as_os_str(), &[]).success());
+            let found = installed_path("Example", "", &app_dir.display().to_string()).unwrap();
+            assert_eq!(found, path);
+            if version == "first" {
+                let state = Library::default();
+                state.allow_downloads(std::slice::from_ref(&found));
+                edit_saved(&state, &library, None, Some(found), false).unwrap();
+            }
+            launch(&library, path.clone()).unwrap();
+            for _ in 0..100 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                if fs::read_to_string(app_dir.join("opened")).is_ok_and(|x| x == version) {
+                    break;
+                }
+            }
+            assert_eq!(fs::read_to_string(app_dir.join("opened")).unwrap(), version);
+        }
+        assert!(std::process::Command::new(app_dir.join("remove.exe"))
+            .arg("/S")
+            .arg(format!("_?={}", app_dir.display()))
+            .current_dir(root)
+            .output()
+            .unwrap()
+            .status
+            .success());
+        assert!(!exe.exists());
+        assert!(launch(&library, path).is_err());
     }
     #[test]
     fn only_local_executables() {
@@ -321,6 +544,42 @@ mod tests {
         write(&path, &list).unwrap();
         assert!(read(&path).unwrap().is_empty());
         assert!(other.exists());
+    }
+    #[test]
+    fn installed_programs_require_real_local_executables() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().to_str().unwrap();
+        let app = tmp.path().join("Notepad++.exe");
+        fs::write(&app, b"fixture").unwrap();
+        let path = app.to_str().unwrap();
+        let icon = format!(r#""{path}",-1"#);
+        assert_eq!(installed_path("Editor", &icon, "").as_deref(), Some(path));
+        assert_eq!(
+            installed_path("Notepad++", "", folder).as_deref(),
+            Some(path)
+        );
+        for name in [
+            "unins000.exe",
+            "editorHelper.exe",
+            "setup.exe",
+            "Update.exe",
+            "app.ico",
+        ] {
+            let bad = tmp.path().join(name);
+            fs::write(&bad, b"fixture").unwrap();
+            assert_eq!(
+                installed_path("Editor", bad.to_str().unwrap(), folder),
+                None
+            );
+        }
+        assert_eq!(
+            installed_path("Editor", &format!("{path} -remove"), folder),
+            None
+        );
+        assert_eq!(
+            installed_path("Editor", r"\\host\share\app.exe", folder),
+            None
+        );
     }
     #[test]
     fn registered_results_are_unique_local_programs() {

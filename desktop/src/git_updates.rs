@@ -12,7 +12,15 @@ const UNSUPPORTED: &str =
 const FAILED: &str = "Could not inspect this project. Check its Git history and file permissions.";
 
 fn git(root: &Path, args: &[&str], error: &str) -> Result<String, String> {
-    let output = git_command()?
+    execute_git(git_command()?, root, args, error)
+}
+fn execute_git(
+    mut command: std::process::Command,
+    root: &Path,
+    args: &[&str],
+    error: &str,
+) -> Result<String, String> {
+    let output = command
         .creation_flags(0x08000000)
         .current_dir(root)
         .args(args)
@@ -90,7 +98,7 @@ fn inspect(path: &Path) -> Result<Value, String> {
         "This project has no GitHub origin.",
     )?;
     let (owner, name) =
-        repository(&url).map_err(|_| "Only public HTTPS GitHub repositories are supported.")?;
+        repository(&url).map_err(|_| "Use a GitHub HTTPS address for this project.")?;
     let branch = git(
         root,
         &["symbolic-ref", "--quiet", "--short", "HEAD"],
@@ -213,6 +221,7 @@ fn apply(root: &Path, upstream: &str, expected: &Value) -> Result<(), String> {
     Ok(())
 }
 fn update(
+    account: &crate::account::Account,
     path: PathBuf,
     previous: Option<Value>,
     approval: Option<Value>,
@@ -238,7 +247,29 @@ fn update(
         "+refs/heads/{}:{upstream}",
         info["branch"].as_str().ok_or(FAILED)?
     );
-    git(root,&["fetch","--no-tags","--no-recurse-submodules","--no-write-fetch-head","--no-auto-maintenance","--",&url,&spec],"Could not fetch this branch from GitHub. Check your connection and that the branch is public.")?;
+    let slug = info["slug"].as_str().ok_or(FAILED)?;
+    let mut command = git_command()?;
+    let message = if let Some(token) = account.token_for(slug) {
+        crate::github::authorize(&mut command, slug, &token);
+        "Couldn’t check this private project. Check your connection and GitHub access, then sign in again."
+    } else {
+        "Couldn’t check this branch. For a private project, sign in and find it in Your repositories before checking again."
+    };
+    execute_git(
+        command,
+        root,
+        &[
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--no-write-fetch-head",
+            "--no-auto-maintenance",
+            "--",
+            &url,
+            &spec,
+        ],
+        message,
+    )?;
     if inspect(&path)? != info {
         return Err(STALE.into());
     }
@@ -246,13 +277,22 @@ fn update(
 }
 #[tauri::command]
 pub async fn project_update(
+    app: tauri::AppHandle,
     path: PathBuf,
     previous: Option<Value>,
     approval: Option<Value>,
 ) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || update(path, previous, approval))
-        .await
-        .map_err(|_| FAILED)?
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        update(
+            &app.state::<crate::account::Account>(),
+            path,
+            previous,
+            approval,
+        )
+    })
+    .await
+    .map_err(|_| FAILED)?
 }
 
 #[cfg(test)]
@@ -304,7 +344,7 @@ mod tests {
         let mut stale = plan.clone();
         stale["target"] = json!("not-the-approved-commit");
         assert!(apply(p, UP, &stale).is_err());
-        let updated = update(p.to_path_buf(), Some(info), Some(plan)).unwrap();
+        let updated = update(&Default::default(), p.to_path_buf(), Some(info), Some(plan)).unwrap();
         assert_eq!(updated["status"], "updated");
         assert_eq!(fs::read_to_string(p.join("file")).unwrap(), "new");
         assert_eq!(review(p, UP).unwrap()["status"], "current");
@@ -359,7 +399,7 @@ mod tests {
         let plan = review(p, UP).unwrap();
         run(p, &["commit", "--allow-empty", "-m", "local change"]);
         assert_eq!(
-            update(p.to_path_buf(), Some(info), Some(plan)).unwrap_err(),
+            update(&Default::default(), p.to_path_buf(), Some(info), Some(plan)).unwrap_err(),
             STALE
         );
         run(p, &["config", "branch.main.mergeOptions", "--squash"]);
@@ -373,7 +413,7 @@ mod tests {
             crate::github::clone_to("https://github.com/expressjs/express", d.path(), |_| {})
                 .unwrap();
         let info = inspect(&path).unwrap();
-        let result = update(path, Some(info), None).unwrap();
+        let result = update(&Default::default(), path, Some(info), None).unwrap();
         assert!(matches!(
             result["status"].as_str(),
             Some("current" | "available")
