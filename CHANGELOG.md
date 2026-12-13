@@ -1,8 +1,8 @@
 ﻿# Changelog
 
-## 0.3.1
+## 0.3.2
 
-- Corrected the three chirp marks and aligned the hatchling across the Windows icons, dashboard, website and brand kit.
+- Spaced three matching chirp marks at 30-degree intervals around the beak and aligned the hatchling across the Windows icons, dashboard, website and brand kit.
 - Added an export check to catch inconsistent logo variants.
 - Added a feedback shortcut and guided GitHub forms for bug reports and feature requests. Hatch sends no project data with the link.
 

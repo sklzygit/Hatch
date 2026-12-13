@@ -30,6 +30,26 @@ function svg(w, h, contents) {
   );
 }
 const symbol = read("brand/symbol.svg");
+// Align the sound rays with the mouth, independent of the size of the export.
+const [, pivot, angle] = symbol.match(
+  /id="beak" transform="(translate\([^)]+\)) rotate\(([-.\d]+)\)"/,
+);
+const chirps = symbol.split('id="chirps"')[1];
+const rays = [
+  ...chirps.matchAll(/<g transform="rotate\(([-.\d]+)\)">([^\n]+)<\/g>/g),
+];
+if (
+  !chirps.startsWith(' transform="' + pivot + '"') ||
+  rays.length !== 3 ||
+  rays.some(
+    ([, a, path], i) =>
+      Number(a) !== Number(angle) + (i - 1) * 30 || path !== rays[1][2],
+  )
+) {
+  throw Error(
+    "Chirp marks must share the beak origin, use identical paths, and be spaced 30 degrees apart.",
+  );
+}
 const bird = symbol.slice(
   symbol.indexOf('<g id="hatchling"'),
   symbol.lastIndexOf("</svg>"),

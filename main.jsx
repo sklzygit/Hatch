@@ -372,7 +372,7 @@ function App() {
         </button>
         <footer>
           <ShieldCheck />
-          Local scans <small>v0.3.1</small>
+          Local scans <small>v0.3.2</small>
         </footer>
       </aside>
       <main className={dark ? "dark" : ""}>
