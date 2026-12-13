@@ -8,7 +8,8 @@
     "dev": "vite",
     "package": "npm run build && node package-windows.mjs",
     "test": "node --test projects.test.js extension.test.js && node brand.mjs --check",
-    "brand": "node brand.mjs"
+    "brand": "node brand.mjs",
+    "docs": "node build-docs.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5",
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "@tauri-apps/cli": "^2.13.1",
+    "marked": "^15.0.12",
     "prettier": "^3.9.6",
     "vite": "^6"
   },
