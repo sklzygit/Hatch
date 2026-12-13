@@ -24,11 +24,7 @@ body {
     sans-serif;
   letter-spacing: -0.01em;
 }
-body:not(.docs) {
-  background:
-    url(hills.webp) center top/min(100vw, 1600px) auto no-repeat,
-    #151515;
-}
+
 a {
   color: inherit;
   text-underline-offset: 4px;
@@ -98,13 +94,7 @@ nav a[aria-current] {
   padding: 0.38em 0.95em;
   font-size: 0.9em;
 }
-.hero {
-  width: 88%;
-  height: calc(min(51vw, 816px) - clamp(50px, 5.8vw, 92px));
-  margin: auto;
-  padding-top: min(3.4vw, 54px);
-  font-size: min(1.8vw, 29px);
-}
+
 h1,
 h2,
 h3 {
@@ -112,24 +102,13 @@ h3 {
   letter-spacing: -0.05em;
   line-height: 1.05;
 }
-.hero h1 {
-  font-size: 4.3em;
-  line-height: 0.99;
-  font-weight: 840;
-  letter-spacing: -0.049em;
-}
+
 h1 span,
 .steps b,
 small {
   color: var(--orange);
 }
-.hero p {
-  font-size: 1.24em;
-  color: #c2c0bf;
-  line-height: 1.18;
-  max-width: 19.5em;
-  margin: 0.7em 0 0.95em;
-}
+
 .actions {
   gap: 1.8em;
   font-weight: 690;
@@ -399,35 +378,13 @@ th {
   nav {
     gap: 18px;
   }
-  body:not(.docs) {
-    background: #151515;
-  }
-  .hero {
-    width: 100%;
-    height: auto;
-    padding: 38px 0 0;
-    text-align: center;
-    font-size: clamp(14px, 3.8vw, 22px);
-  }
-  .hero h1 {
-    font-size: 3.35em;
-  }
-  .hero p {
-    margin: 1em auto;
-    font-size: 1.16em;
-  }
+
   .actions {
     justify-content: center;
     gap: 1em;
     flex-wrap: wrap;
   }
-  .hero:after {
-    content: "";
-    display: block;
-    height: 105vw;
-    background: url(hills.webp) right 24%/190% auto no-repeat;
-    mask-image: linear-gradient(transparent, #000 5%, #000 90%, transparent);
-  }
+
   #demo,
   .flow,
   #cli,
@@ -435,10 +392,7 @@ th {
   footer {
     width: 90%;
   }
-  #demo {
-    margin-top: -9vw;
-    position: relative;
-  }
+
   #cli {
     display: block;
   }
@@ -498,8 +452,149 @@ th {
     margin-bottom: 12px;
   }
 }
-@media (min-width: 761px) and (max-width: 980px) {
-  .hero {
-    padding-top: 2.4vw;
+
+.home {
+  max-width: none;
+  --rail: min(90%, 2360px);
+  font-size: clamp(16px, 1vw, 22px);
+}
+.home header,
+.home footer,
+.home main {
+  width: var(--rail);
+  margin: auto;
+}
+.home header {
+  padding: 0;
+  height: clamp(72px, 5.6vw, 108px);
+  font-size: clamp(15px, 1.15vw, 22px);
+}
+.home .brand {
+  font-size: clamp(28px, 2vw, 40px);
+}
+.showcase {
+  display: grid;
+  grid-template-columns: 41% minmax(0, 1fr);
+  gap: 4%;
+  align-items: center;
+  padding: clamp(64px, 6vw, 148px) 0;
+  border-bottom: 1px solid var(--line);
+}
+.hero h1 {
+  font-size: min(6.05vw, 158px);
+  line-height: 1.01;
+  font-weight: 790;
+  letter-spacing: -0.064em;
+}
+.hero p {
+  font-size: clamp(19px, 1.49vw, 36px);
+  color: #c6c4c1;
+  line-height: 1.42;
+  max-width: 24em;
+  margin: 1em 0 1.4em;
+  text-wrap: balance;
+}
+.hero .actions {
+  flex-wrap: wrap;
+  gap: 1.45em;
+  font-size: clamp(15px, 1.15vw, 28px);
+}
+.hero .button {
+  padding: 0.82em 1.16em;
+}
+.hero .meta {
+  margin-top: 1.2em;
+  font-size: clamp(12px, 0.82vw, 18px);
+}
+.home #demo,
+.home .flow,
+.home #cli,
+.home .faq {
+  width: 100%;
+}
+.home #demo {
+  position: relative;
+  min-width: 0;
+}
+#demo video {
+  box-shadow: 0 24px 54px #0006;
+  border-color: #555;
+}
+#demo summary {
+  font-size: 0.85em;
+  padding: 12px 0;
+  color: #aaa;
+}
+#demo details {
+  border: 0;
+}
+.home .flow,
+.home .faq {
+  padding: clamp(56px, 5vw, 116px) 0;
+}
+.home .steps h3 {
+  font-size: clamp(25px, 1.6vw, 38px);
+}
+.home .faq {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 0 5%;
+  align-items: start;
+}
+.home .faq h2 {
+  grid-row: 1/5;
+  margin: 8px 0;
+}
+.home .faq details {
+  grid-column: 2;
+}
+.home footer {
+  justify-content: start;
+  gap: 2em;
+  font-size: clamp(14px, 0.86vw, 19px);
+}
+@media (max-width: 1100px) {
+  .showcase {
+    grid-template-columns: 1fr;
+    gap: 44px;
+    text-align: center;
+    padding: 52px 0;
+  }
+  .hero h1 {
+    font-size: clamp(46px, 8.8vw, 84px);
+  }
+  .hero p {
+    margin: 1em auto 1.4em;
+  }
+  .hero .actions {
+    justify-content: center;
+  }
+  #demo details {
+    text-align: left;
+  }
+  .home .faq {
+    display: block;
+  }
+  .home .faq h2 {
+    margin-bottom: 30px;
+  }
+}
+@media (max-width: 580px) {
+  .hero .actions {
+    flex-direction: column;
+    gap: 1em;
+  }
+  .hero h1 {
+    font-size: 13.2vw;
+  }
+  .hero p {
+    font-size: 17px;
+  }
+  .showcase {
+    gap: 32px;
+    padding: 40px 0;
+  }
+  .home footer {
+    gap: 14px;
   }
 }

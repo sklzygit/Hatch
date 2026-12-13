@@ -15,9 +15,9 @@
     />
     <link rel="canonical" href="https://openhatch.app/" />
     <link rel="icon" href="symbol.svg" />
-    <link rel="stylesheet" href="retro.css" />
+    <link rel="stylesheet" href="hatch.css" />
   </head>
-  <body>
+  <body class="home">
     <header>
       <a class="brand" href="./"
         ><img src="symbol.svg" width="42" height="42" alt="" />Hatch</a
@@ -31,57 +31,59 @@
       >
     </header>
     <main>
-      <section class="hero">
-        <div>
-          <h1>Run projects<br />from GitHub<span>.</span></h1>
-          <p>
-            Paste a link. Hatch finds a Windows download or guides you through
-            setup.
-          </p>
-          <div class="actions">
-            <a
-              class="button"
-              href="https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe"
-              ><svg
-                width="17"
-                height="17"
-                viewBox="0 0 17 17"
-                aria-hidden="true"
-              >
-                <path
-                  fill="currentColor"
-                  d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"
-                />
-              </svg>
-              Download for Windows</a
-            ><a href="#demo">▶ &nbsp;Watch demo</a>
+      <div class="showcase">
+        <section class="hero">
+          <div>
+            <h1>Run projects<br />from GitHub<span>.</span></h1>
+            <p>
+              Paste a link. Hatch finds a Windows download or guides you through
+              setup.
+            </p>
+            <div class="actions">
+              <a
+                class="button"
+                href="https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe"
+                ><svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 17 17"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"
+                  />
+                </svg>
+                Download for Windows</a
+              ><a id="watch" href="#demo">▶ &nbsp;Watch demo</a>
+            </div>
+            <div class="meta">
+              Windows x64 &nbsp;·&nbsp; Unsigned installer &nbsp;·&nbsp;
+              <a href="docs.html#choose-a-download">Other options</a>
+            </div>
           </div>
-          <div class="meta">
-            Windows x64 &nbsp;·&nbsp; Unsigned installer &nbsp;·&nbsp;
-            <a href="docs.html#choose-a-download">Other options</a>
-          </div>
-        </div>
-      </section>
-      <section id="demo">
-        <video
-          controls
-          playsinline
-          preload="metadata"
-          poster="library.png"
-          aria-label="Hatch sample setup walkthrough"
-          src="hatch-demo.webm"
-        ></video>
-        <details>
-          <summary>Read the walkthrough</summary>
-          <p>
-            Orbit Studio has four passing checks and two setup steps. Open the
-            setup plan and select Preview install to review the npm command. Run
-            demo simulates adding the missing packages. One step remains. Import
-            from GitHub previews the next project’s folder. Cancel closes the
-            dialog without downloading anything.
-          </p>
-        </details>
-      </section>
+        </section>
+        <section id="demo">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="library.png"
+            aria-label="Hatch sample setup walkthrough"
+            src="hatch-demo.webm"
+          ></video>
+          <details>
+            <summary>Read the walkthrough</summary>
+            <p>
+              Orbit Studio has four passing checks and two setup steps. Open the
+              setup plan and select Preview install to review the npm command.
+              Run demo simulates adding the missing packages. One step remains.
+              Import from GitHub previews the next project’s folder. Cancel
+              closes the dialog without downloading anything.
+            </p>
+          </details>
+        </section>
+      </div>
       <section class="flow">
         <small>How it works</small>
         <h2>Found a project you like?</h2>
@@ -173,5 +175,6 @@
       ><a href="https://github.com/sklzygit/Hatch/blob/main/LICENSE">MIT</a
       ><a href="third-party.txt">Notices</a>
     </footer>
+    <script src="demo.js"></script>
   </body>
 </html>
