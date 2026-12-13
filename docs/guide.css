@@ -1,0 +1,144 @@
+.manual {
+  font-size: clamp(16px, 1.18vw, 19px);
+}
+.manual aside {
+  font-size: 0.93em;
+}
+article {
+  line-height: 1.7;
+  color: #ddd9d4;
+}
+article h1 {
+  font-size: clamp(34px, 3.5vw, 56px);
+  color: white;
+}
+article h3 {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: 1.55em;
+  margin: 1.6em 0 0.9em;
+  color: white;
+}
+.intro {
+  border: 0;
+}
+.parcel {
+  float: right;
+  width: 29%;
+  max-width: 190px;
+  margin-left: 1em;
+}
+.methods {
+  display: flex;
+  border-bottom: 1px solid #555;
+  margin: 0 0 1.4em;
+}
+article button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.methods button {
+  color: #bbb;
+  padding: 0.7em 1em;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.methods button[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--orange);
+}
+article ol {
+  padding-left: 1.5em;
+  list-style: decimal;
+}
+article ol > li {
+  padding-left: 0.5em;
+  margin: 0.85em 0;
+}
+article ol > li:before {
+  display: none;
+}
+article ol > li::marker {
+  font-weight: 600;
+  color: #afa9a3;
+}
+article a.button,
+article a {
+  display: inline;
+  background: none;
+  color: #ff956a;
+  padding: 0;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: #ff956a77;
+}
+article blockquote {
+  margin: 1.4em 0;
+  padding: 12px 18px;
+  background: #2a221d;
+  border-left: 3px solid var(--orange);
+}
+blockquote p {
+  margin: 0;
+}
+article details {
+  border-top: 1px solid var(--line);
+}
+article summary {
+  padding: 12px 0;
+}
+.snippet {
+  position: relative;
+}
+.snippet button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: #373737;
+  border-radius: 5px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.snippet pre {
+  padding-top: 42px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
+}
+:not(pre) > code {
+  background: #303030;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 38px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.pager a:only-child {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .methods button {
+    font-size: 14px;
+    padding: 0.6em;
+  }
+  .parcel {
+    width: 30%;
+  }
+  .intro small {
+    font-size: 12px;
+  }
+}
+
+article summary h3 {
+  display: inline;
+  font-size: 1.05em;
+  letter-spacing: 0;
+}
