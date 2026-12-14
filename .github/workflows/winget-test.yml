@@ -29,12 +29,29 @@ jobs:
           }
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifests unavailable' }
-          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity
+      - name: Install the release through WinGet
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
+          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity --source winget
           if ($LASTEXITCODE) { throw 'Install failed' }
           $info = Get-ItemProperty $key
           $info | Select-Object DisplayName,Publisher,DisplayVersion
           if ($info.DisplayVersion -ne '0.8.0' -or $info.Publisher -ne 'hatchdesk') {throw 'Unexpected installation'}
           $exe = Join-Path ($info.InstallLocation.Trim('"')) 'hatchdesk-desktop.exe'
           if (!(Test-Path $exe)) {throw 'App missing'}
-          winget uninstall --manifest $path --silent --disable-interactivity
+      - name: Remove the package
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
+          $exe = Join-Path ((Get-ItemProperty $key).InstallLocation.Trim('"')) 'hatchdesk-desktop.exe'
+          winget uninstall --name Hatch --exact --silent --disable-interactivity --source winget
           if ($LASTEXITCODE -or (Test-Path $key) -or (Test-Path $exe)) {throw 'Uninstall failed'}
+      - name: Check installation status
+        if: failure()
+        run: |
+          Get-Process | Where-Object ProcessName -match 'winget|Hatch|unins|WebView2Setup' | Select-Object ProcessName,MainWindowTitle
+          Get-ChildItem "$env:LOCALAPPDATA/Packages/Microsoft.DesktopAppInstaller_*/LocalState/DiagOutputDir/*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | Get-Content -Tail 15
