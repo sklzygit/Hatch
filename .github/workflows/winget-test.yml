@@ -35,7 +35,7 @@ jobs:
         run: |
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
-          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity --source winget
+          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity
           if ($LASTEXITCODE) { throw 'Install failed' }
           $info = Get-ItemProperty $key
           $info | Select-Object DisplayName,Publisher,DisplayVersion
@@ -48,10 +48,10 @@ jobs:
         run: |
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           $exe = Join-Path ((Get-ItemProperty $key).InstallLocation.Trim('"')) 'hatchdesk-desktop.exe'
-          winget uninstall --name Hatch --exact --silent --disable-interactivity --source winget
+          winget uninstall --manifest manifests/h/hatchdesk/Hatch/0.8.0 --silent --disable-interactivity
           if ($LASTEXITCODE -or (Test-Path $key) -or (Test-Path $exe)) {throw 'Uninstall failed'}
       - name: Check installation status
-        if: failure()
+        if: always()
         run: |
           Get-Process | Where-Object ProcessName -match 'winget|Hatch|unins|WebView2Setup' | Select-Object ProcessName,MainWindowTitle
           Get-ChildItem "$env:LOCALAPPDATA/Packages/Microsoft.DesktopAppInstaller_*/LocalState/DiagOutputDir/*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | Get-Content -Tail 15
