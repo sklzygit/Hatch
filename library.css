@@ -11,13 +11,6 @@
 .tileFoot {
   justify-content: space-between;
 }
-.libraryTitle {
-  margin-bottom: 24px;
-}
-.libraryTitle h1 {
-  margin: 0;
-  font-size: 39px;
-}
 .addLibrary {
   position: relative;
 }

@@ -1,6 +1,6 @@
 # Open with Hatch for Chrome and Edge
 
-This extension is distributed unpacked. The desktop app and the extension are installed separately.
+The desktop app and the extension are installed separately.
 
 ## Set up the desktop app
 
@@ -8,6 +8,14 @@ This extension is distributed unpacked. The desktop app and the extension are in
 2. If you use v0.4.0, choose **Import from GitHub → Open with Hatch links → Enable links**.
 
 ## Load the extension
+
+### Chrome
+
+1. Open [Open with Hatch in the Chrome Web Store](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo) and select **Add to Chrome**.
+2. Confirm **Add extension**, then reload any open GitHub tabs.
+3. Visit a public repository and select **Open with Hatch**. Review the project in Hatch before choosing a download.
+
+### Edge or local development
 
 Download [Hatch-Chromium.zip](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Chromium.zip) and extract it, or use the extension folder from this repository.
 

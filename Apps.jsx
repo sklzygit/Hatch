@@ -167,7 +167,9 @@ export default function Apps({
     });
   return (
     <div className="library appLibrary">
-      <h1>{browsing ? "Add from this PC" : "Your apps"}</h1>
+      <div className="libraryTitle">
+        <h1>{browsing ? "Add from this PC" : "Your apps"}</h1>
+      </div>
       <p>
         {browsing
           ? "Windows lists these programs. Check the file location before adding one."

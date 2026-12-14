@@ -1,8 +1,123 @@
 import { downloadRecovery } from "./diagnostics.js";
-import React, { createContext, useContext, useRef, useState } from "react";
+import { activity, recentDownloads, queueAction } from "./downloadActivity.js";
+import "./downloads.css";
+import React, {
+  useEffect,
+  createContext,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { Download, CircleCheck, CircleAlert } from "lucide-react";
 import DownloadedApp from "./DownloadedApp.jsx";
+
+export { Download as DownloadIcon };
+export function DownloadCentre({ discover, review }) {
+  const { job, queue, setQueue, history, setHistory, show, inspection } =
+    useContext(Downloads);
+  return (
+    <div className="library transfers">
+      <div className="libraryTitle">
+        <h1>Downloads</h1>
+      </div>
+      {!job && !history.length && (
+        <div className="panel empty">
+          <h2>No downloads yet</h2>
+          <p>Find an app and choose a Windows download to get started.</p>
+          <button className="primary" onClick={discover}>
+            Explore Discover
+          </button>
+        </div>
+      )}
+      {job && (
+        <>
+          <section className="panel">
+            <div className="transferRow">
+              <div>
+                <strong>{job.slug}</strong>
+                <small>{job.file.name}</small>
+              </div>
+              <button className="primary" onClick={show}>
+                {job.error
+                  ? "Download stopped"
+                  : inspection === "blocked"
+                    ? "File check failed"
+                    : job.path
+                      ? "Review file"
+                      : "View progress"}
+              </button>
+            </div>
+            {!job.path && !job.error && (
+              <>
+                <progress
+                  aria-label={progressLabel(job)}
+                  max={job.file.size}
+                  value={job.received}
+                />
+                <small>{progressLabel(job)}</small>
+              </>
+            )}
+          </section>
+          {queue.length > 0 && (
+            <section>
+              <h2>Up next</h2>
+              <p>
+                Finish reviewing the current download to start the next one.
+                Keep Hatch open while files are waiting.
+              </p>
+              {queue.map((item, i) => (
+                <div className="transferRow" key={i}>
+                  <div>
+                    <strong>{item.slug}</strong>
+                    <small>{item.file.name}</small>
+                  </div>
+                  {i > 0 && (
+                    <button
+                      onClick={() =>
+                        setQueue([item, ...queue.filter((x) => x !== item)])
+                      }
+                    >
+                      Make next
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setQueue(queue.filter((x) => x !== item))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+      {history.length > 0 && (
+        <section>
+          <div className="transferRow">
+            <h2>Recent projects</h2>
+            <button onClick={() => setHistory([])}>Clear history</button>
+          </div>
+          <p>
+            Check GitHub again before downloading. Clearing history leaves your
+            files on this PC.
+          </p>
+          {history.map((item) => (
+            <div className="transferRow" key={item.slug}>
+              <div>
+                <strong>{item.slug}</strong>
+                <small>
+                  {item.status} · {new Date(item.time).toLocaleString()}
+                </small>
+              </div>
+              <button onClick={() => review(item.slug)}>Check latest</button>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
 
 export const Downloads = createContext(null);
 
@@ -51,6 +166,25 @@ export function DownloadProvider({ children }) {
   const [inspection, setInspection] = useState(null);
   const dialog = useRef(null);
 
+  const [queue, setQueue] = useState([]);
+  const key = "hatch.downloads.v1";
+  const [history, setHistory] = useState(() => {
+    try {
+      return recentDownloads(JSON.parse(localStorage.getItem(key)));
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const items = activity(job, queue, history, inspection);
+      if (items.length) localStorage.setItem(key, JSON.stringify(items));
+      else localStorage.removeItem(key);
+    } catch {
+      /* Downloads still work with storage disabled. */
+    }
+  }, [job?.file, job?.path, job?.error, inspection, queue, history]);
   const active = useRef(null);
 
   async function transfer({ file, slug, tag, terminal, setup }) {
@@ -81,13 +215,24 @@ export function DownloadProvider({ children }) {
   function show() {
     dialog.current.showModal();
   }
+  const navigateQueue = useRef(null);
   function start(request) {
-    if (!job) transfer(request);
-    show();
+    const action = queueAction(job, queue, request);
+    if (action === "start") transfer(request);
+    if (action === "add") setQueue([...queue, request]);
+    if (action !== "start" && action !== "current" && navigateQueue.current)
+      navigateQueue.current();
+    else show();
   }
   function finish() {
     dialog.current.close();
-    setJob(null);
+    if (!job || active.current) return;
+    setHistory(activity(job, [], history, inspection));
+    setInspection(null);
+    if (queue.length) {
+      setQueue(queue.slice(1));
+      transfer(queue[0]);
+    } else setJob(null);
   }
   async function cancel() {
     const task = active.current;
@@ -103,6 +248,12 @@ export function DownloadProvider({ children }) {
     <Downloads.Provider
       value={{
         job,
+        queue,
+        setQueue,
+        history,
+        setHistory,
+        action: (request) => queueAction(job, queue, request),
+        navigateQueue,
         start,
         show,
         dialog,
@@ -122,9 +273,17 @@ export function DownloadDialog({
   openApps,
   openLibrary,
   checkRelease,
+  openQueue,
 }) {
-  const { job, dialog, transfer, cancel, finish, setInspection } =
+  const { queue, job, dialog, transfer, cancel, finish, setInspection } =
     useContext(Downloads);
+  const { navigateQueue } = useContext(Downloads);
+  useEffect(() => {
+    navigateQueue.current = openQueue;
+    return () => {
+      navigateQueue.current = null;
+    };
+  }, [openQueue, navigateQueue]);
   const recovery = job?.error ? downloadRecovery(job.error) : null;
   const [busy, setBusy] = useState(false);
   return (
@@ -138,6 +297,18 @@ export function DownloadDialog({
     >
       {job && (
         <>
+          {queue.length > 0 && (
+            <button
+              disabled={busy}
+              className="queueLink"
+              onClick={() => {
+                dialog.current.close();
+                openQueue();
+              }}
+            >
+              View queue ({queue.length} waiting)
+            </button>
+          )}
           <small>
             {job.slug} · {job.tag}
           </small>

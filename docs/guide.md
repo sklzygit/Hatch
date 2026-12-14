@@ -54,6 +54,40 @@ Practice setup without changing any project files.
 
 [Watch the walkthrough](https://openhatch.app/#demo)
 
+## Discover apps
+
+**For you** suggests related featured apps based on your library and wishlist. This matching happens on your PC. **Installed** means Hatch has a working saved shortcut linked to that GitHub repository.
+
+**Trending** lists public Windows projects created in the last 30 days, ordered by total stars. **New releases** sorts featured apps by their latest stable release date. Opening either list requests public data from GitHub. Popularity does not guarantee safety.
+
+Select an app name to read release notes when available. Featured apps offer a screenshot you can load from the stated site.
+
+1. Choose **Discover** in the sidebar. Try searching for **recording audio** or **transfer phone**.
+2. Select the app name to see a usage tip and check its latest GitHub release. Hatch compares the processor names on the files with your PC. A matching name does not guarantee the app will work.
+3. Choose **Load screenshot** to fetch an image from the site shown on the button. The picture may show a different version or operating system.
+4. Choose **View downloads** to check the project's latest public release. Review the owner and file before downloading. If you already linked an app to the same repository, choose **Show in Library** to find your shortcut.
+5. Select the bookmark to keep an app under **Wishlist** on this PC. Bookmarking does not download anything.
+
+### Search beyond featured apps
+
+Type a task or an app name and press **Enter** or choose **Search GitHub**. You can also enter a public GitHub address or an owner and repository name. Hatch sends submitted searches to GitHub. Sign-in is optional. When signed in, Hatch uses your GitHub session for public searches and release checks. Discover only lists public repositories. It requests project images from GitHub for visible results. Browsing featured apps works offline.
+
+If GitHub pauses guest requests, you can wait until the displayed time or select **Sign in and retry**. Hatch repeats the search with your filters after you approve sign-in. Recent searches and release details are reused in memory for up to five minutes.
+
+Use **Filters** to choose installers, ZIP archives, EXE programs or Windows app packages. **Matches my processor** requires a file labelled for your processor. Files without that label are hidden. You can also limit results by stars or when code was last pushed, see saved apps only or hide apps linked to your Library. Choose **Apply filters**. Remove individual filters above the results or choose **Clear filters**.
+
+Hatch checks four releases at a time. **Windows files only** shows candidates found so far. Use **Check more downloads** to check another group, or **More results** to fetch another page. **Most stars** sorts by GitHub popularity. Stars and icons do not verify the owner or the software.
+
+Choose **Review project** to inspect a result even when Hatch hasn’t found a Windows download. Check the repository owner before continuing. Save an app using the bookmark to find it later under **Wishlist**.
+
+### Share an app
+
+Select the link icon on a Discover card and send the copied address to a friend. The link opens a page showing the repository. Your friend can choose **Open in Hatch** to review it. The link contains no local file paths or account details.
+
+### Find apps from anywhere
+
+Press **Ctrl+K** and start typing. A **View downloads** result opens the project's download review. An **Open** result launches an app already in your Library.
+
 ## Open with Hatch
 
 ### Open a project link
@@ -89,7 +123,7 @@ Expand **Create a README badge** to preview the Markdown. The badge uses an HTTP
 
 1. Select **Sign in** and follow the GitHub device prompt. Approve only a code you requested in Hatch.
 2. Find the project under **Your repositories**. If it’s missing, check which repositories you granted Hatch access to on GitHub.
-3. Choose a folder and select **Save and scan**. Hatch remembers your sign-in in Windows Credential Manager. Signing out removes the saved credential. It leaves files and Library entries on this PC.
+3. Choose a folder and select **Save and scan**. Hatch stores your sign-in in Windows Credential Manager and renews access when needed. If you signed in before 0.8.0, you may need to sign in once more to enable renewal. Signing out removes the saved credential. It leaves files and Library entries on this PC.
 4. After restarting Hatch, find the private project in your account before choosing **Updates → Check all**. Hatch remembers private repositories listed during that session.
 
 ### If only source code is available
@@ -237,6 +271,12 @@ For help, [open an issue](https://github.com/sklzygit/Hatch/issues/new/choose) w
 2. Check the publisher and project instructions before choosing a Windows file. A filename alone cannot establish compatibility.
 3. Select **Download installer** or **Download file**. You can continue in the background while Hatch stays open.
 4. Follow the steps for your download below.
+
+### Queue another download
+
+Choose **Add to queue** on another release while a download is open. In **Downloads**, choose **Make next** to change the order or **Remove** to skip a waiting file. Finish reviewing the current file before the next download starts. Each installer needs your approval.
+
+After quitting Hatch, choose **Downloads → Check latest** to review a project again. Transfers do not restart automatically. Hatch remembers up to 20 recent project names, statuses and times on this PC. **Clear history** removes past entries and keeps your files.
 
 ### Install a downloaded app
 

@@ -249,7 +249,8 @@ fn update(
     );
     let slug = info["slug"].as_str().ok_or(FAILED)?;
     let mut command = git_command()?;
-    let message = if let Some(token) = account.token_for(slug) {
+    let message = if let Some(token) = tauri::async_runtime::block_on(account.private_access(slug))?
+    {
         crate::github::authorize(&mut command, slug, &token);
         "Couldn’t check this private project. Check your connection and GitHub access, then sign in again."
     } else {

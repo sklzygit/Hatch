@@ -1,8 +1,11 @@
+import Discover from "./Discover.jsx";
 import Storage from "./Storage.jsx";
 import GitHubAccount, { AccountAvatar } from "./GitHubAccount.jsx";
 import SetupReview from "./SetupReview.jsx";
 import {
   DownloadProvider,
+  DownloadCentre,
+  DownloadIcon,
   DownloadStatus,
   DownloadDialog,
 } from "./Downloads.jsx";
@@ -47,6 +50,7 @@ import {
   Moon,
   Sun,
   LibraryBig,
+  Compass,
   FolderOpen,
   LayoutDashboard,
   ListChecks,
@@ -547,6 +551,8 @@ function App() {
   }
   const repoPicker = React.useRef(null);
   const [profile, setProfile] = useState(null);
+  const resumeSearch = React.useRef(null);
+
   const login = profile?.login;
   React.useEffect(() => {
     if (isTauri())
@@ -572,6 +578,10 @@ function App() {
   const [projects, change] = useState(loadProjects);
   const [downloadSource, suggestSource] = useState(null);
   const [library, show] = useState(true);
+  React.useEffect(() => {
+    if (!["discover", "discover-login"].includes(library))
+      resumeSearch.current = null;
+  }, [library]);
 
   const [revealApp, reveal] = useState(null);
   const savedApps = useSavedApps(library);
@@ -594,6 +604,9 @@ function App() {
     }
   }
   const [running, see] = useState(false);
+  React.useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [library, running]);
   const runs = useRuns(running);
   function finishFirstRun(path) {
     if (projects.some((p) => p.path === path && p.firstRun))
@@ -846,6 +859,7 @@ function App() {
         )}
 
         <QuickFind
+          review={(slug) => repoPicker.current({ slug, private: false })}
           apps={savedApps.rows}
           projects={projects}
           sessions={runs.items}
@@ -867,7 +881,9 @@ function App() {
             ...Object.fromEntries(
               [
                 ["Library", true],
+                ["Discover", "discover"],
                 ["Installed apps", "apps"],
+                ["Downloads", "downloads"],
                 ["Updates", "updates"],
                 ["GitHub account", "github"],
                 ["Help", "doctor"],
@@ -895,6 +911,18 @@ function App() {
           Library{!!count && <b>{count}</b>}
         </button>
         <button
+          disabled={busy}
+          className={library === "discover" ? "active" : ""}
+          onClick={() => {
+            show("discover");
+            see(false);
+            alert("");
+          }}
+        >
+          <Compass />
+          Discover
+        </button>
+        <button
           className={library === "apps" ? "active" : ""}
           onClick={() => {
             filterApp("");
@@ -905,6 +933,17 @@ function App() {
         >
           <AppWindow />
           Installed apps
+        </button>
+        <button
+          className={library === "downloads" ? "active" : ""}
+          onClick={() => {
+            show("downloads");
+            see(false);
+            alert("");
+          }}
+        >
+          <DownloadIcon />
+          Downloads
         </button>
         {(!sample || (!running && !library)) && (
           <>
@@ -1033,7 +1072,14 @@ function App() {
       </aside>
       <main className={dark ? "dark" : ""}>
         <DownloadDialog
-          checkRelease={(slug) => repoPicker.current({ slug, private: false })}
+          openQueue={() => {
+            show("downloads");
+            see(false);
+            alert("");
+          }}
+          checkRelease={(slug) =>
+            repoPicker.current({ slug, private: false, fresh: true })
+          }
           openLibrary={(path) => {
             alert("");
             see(false);
@@ -1115,6 +1161,7 @@ function App() {
           </div>
         </dialog>
         <Clone
+          login={login}
           draft={draft}
           rememberSource={rememberSource}
           repoPicker={repoPicker}
@@ -1338,11 +1385,41 @@ function App() {
               runs={runs}
               started={started}
             />
-          ) : library === "github" ? (
+          ) : library === "downloads" ? (
+            <DownloadCentre
+              discover={() => show("discover")}
+              review={(slug) =>
+                repoPicker.current({ slug, private: false, fresh: true })
+              }
+            />
+          ) : library === "discover" ? (
+            <Discover
+              projects={projects}
+              key={login || "guest"}
+              login={login}
+              resume={resumeSearch}
+              signIn={(search) => {
+                resumeSearch.current = search;
+                show("discover-login");
+              }}
+              apps={savedApps.rows}
+              busy={busy}
+              review={(slug) => repoPicker.current({ slug, private: false })}
+              reveal={(path) => {
+                reveal(path);
+                show(true);
+              }}
+            />
+          ) : library === "github" || library === "discover-login" ? (
             <GitHubAccount
               profile={profile}
-              setProfile={setProfile}
-              back={() => show(true)}
+              setProfile={(user) => {
+                setProfile(user);
+                if (user && library === "discover-login") show("discover");
+              }}
+              back={() =>
+                show(library === "discover-login" ? "discover" : true)
+              }
               pick={(repo) => repoPicker.current(repo)}
             />
           ) : library === "updates" ? (

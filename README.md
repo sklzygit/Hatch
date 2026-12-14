@@ -1,18 +1,34 @@
-![Hatch. From clone to first run.](docs/banner.png)
+![Hatch for Windows](docs/banner.png)
 
 # Hatch
 
 [![Windows checks](https://github.com/sklzygit/Hatch/actions/workflows/check.yml/badge.svg)](https://github.com/sklzygit/Hatch/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/sklzygit/Hatch?color=e65319)](https://github.com/sklzygit/Hatch/releases/latest) [![License](https://img.shields.io/badge/license-MIT-211f1d)](LICENSE)
 
-Hatch helps you get from a GitHub link to a running app on Windows. Paste a project link to look for a ready-made download, follow the author's setup guide, or open the source code and see what your PC needs.
+**Find, install and run GitHub projects on Windows.** Search for an app or paste a GitHub link. Hatch looks for a Windows download and walks you through setup when you need it.
 
-**[Download Hatch for Windows x64](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe)** | [Portable ZIP](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Portable-x64.zip) | [All downloads and checksums](https://github.com/sklzygit/Hatch/releases/latest)
+[![Download Hatch for Windows x64](https://img.shields.io/badge/Download_for_Windows-x64-ff7943?style=for-the-badge)](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe) [![Add to Chrome](https://img.shields.io/badge/Add_to_Chrome-Open_with_Hatch-ff7943?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo)
 
-Hatch requires Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. Builds are unsigned. See [how to check your download](https://openhatch.app/docs.html#choose-a-download).
+[Website](https://openhatch.app/) · [Quick start](https://openhatch.app/docs.html) · [Watch the demo](https://openhatch.app/#demo) · [Portable ZIP](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Portable-x64.zip) · [All downloads and checksums](https://github.com/sklzygit/Hatch/releases/latest)
+
+![Hatch Library with six Windows apps, search, favourites and collections](library.png)
+
+## What can I do with Hatch?
+
+| I want to… | Start here |
+| --- | --- |
+| Find an app for a task | Search **Discover** for something like “record my screen”. Compare releases and save apps to your wishlist. |
+| Try a project I found on GitHub | Install Hatch first, then use **Open with Hatch** in Chrome or paste the link into Hatch. |
+| Download several apps | Add files to **Downloads**, change their order and review each one before opening it. |
+| Keep everything together | Add apps and projects to **Library**, organise collections and press **Ctrl+K** to find them. |
+
+**System requirements** · Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. Windows builds lack a publisher signature. [Learn how to verify a download](https://openhatch.app/docs.html#choose-a-download).
+
+<details>
+<summary>See the welcome screen</summary>
 
 ![Hatch welcome screen with GitHub import and local folder choices](preview.png)
 
-[openhatch.app](https://openhatch.app/) | [Quick start](https://openhatch.app/docs.html) | [Watch the demo](https://openhatch.app/#demo) | [Build from source](#run-the-desktop-app) | [CLI](#use-the-cli)
+</details>
 
 ## Start with GitHub
 
@@ -39,11 +55,9 @@ After **Save and scan**, Hatch guides you through setup and asks before running 
 | Run several projects together | Expand **Launch groups** in Library to review and start a group of two to eight projects. |
 | Keep a project running | [Hide in tray](https://openhatch.app/docs.html#keep-projects-running-in-the-tray) keeps projects active. Quitting Hatch stops managed projects. Separately launched apps stay open. |
 
-![Hatch project library in dark mode with sample projects](library.png)
-
 ## Optional GitHub sign-in
 
-Choose **Sign in** to browse your repositories and stars. For a private project, grant Hatch access on GitHub and select the repository in Hatch. Windows Credential Manager stores your GitHub token and profile on this PC until you sign out. GitHub may ask you to sign in again if access expires or is revoked. Signing out leaves downloaded files and local Library entries on this PC.
+Choose **Sign in** to browse your repositories and stars. When signed in, Discover uses your GitHub session for public search and release checks. For a private project, grant Hatch access on GitHub and select the repository in Hatch. Windows Credential Manager stores your profile and GitHub tokens on this PC. Hatch renews access automatically when you use GitHub. GitHub may ask you to sign in again if access expires or is revoked. Signing out leaves downloaded files and local Library entries on this PC.
 
 For private updates, find the repository in your account during the current session, then choose **Updates → Check all**. Git checks the tracked branch over HTTPS. Review each update before applying it. SSH remotes and importing a specific branch are unsupported.
 
@@ -93,7 +107,7 @@ Hatch supports optional one-click starts for previously approved commands. To op
 
 ## Open with Hatch
 
-The [local browser extension](https://openhatch.app/docs.html#load-the-extension) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
+The [Open with Hatch extension](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
 
 Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Open Hatch once on Windows. Links only prefill the repository address. Hatch waits for you to approve downloads.
 

@@ -1,4 +1,6 @@
 import {
+  Copy,
+  Check,
   CircleUserRound,
   BookMarked,
   ArrowRight,
@@ -6,6 +8,37 @@ import {
 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
+
+function DeviceCode({ code }) {
+  const [status, setStatus] = useState("");
+  const value = useRef(null);
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = setTimeout(() => setStatus(""), 2200);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus("copied");
+    } catch {
+      if (!value.current) return;
+      window.getSelection()?.selectAllChildren(value.current);
+      setStatus("manual");
+    }
+  }
+
+  return (
+    <div className="deviceCode">
+      <code ref={value}>{code}</code>
+      <button type="button" onClick={copy} aria-live="polite">
+        {status === "copied" ? <><Check /> Copied</> : <><Copy /> Copy code</>}
+      </button>
+      {status === "manual" && <span role="status">Press Ctrl+C to copy the selected code.</span>}
+    </div>
+  );
+}
 
 export function AccountAvatar({ profile }) {
   const [broken, setBroken] = useState("");
@@ -89,7 +122,7 @@ export default function GitHubAccount({ pick, back, profile, setProfile }) {
   }
   return (
     <div className="accountPanel">
-      <div className="heading">
+      <div className="libraryTitle">
         <h1>GitHub</h1>
         {pending && <button onClick={back}>Cancel sign-in</button>}
       </div>
@@ -99,7 +132,7 @@ export default function GitHubAccount({ pick, back, profile, setProfile }) {
             code ? (
               <>
                 <p>Enter this code on GitHub to approve Hatch.</p>
-                <code>{code}</code>
+                <DeviceCode key={code} code={code} />
                 <button
                   className="primary"
                   onClick={() =>
@@ -116,7 +149,7 @@ export default function GitHubAccount({ pick, back, profile, setProfile }) {
             <>
               <p>
                 Browse your repositories and stars. Choose which repositories
-                Hatch can read on GitHub. Windows remembers your sign-in until you sign out or GitHub access expires.
+                Hatch can read on GitHub. Discover uses your account for higher public search and download check limits. Hatch remembers your sign-in on this PC and renews access automatically.
               </p>
               <button className="primary" onClick={signIn}>
                 Sign in with GitHub

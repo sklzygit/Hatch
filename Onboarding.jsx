@@ -18,7 +18,9 @@ import { ArrowRight, FolderOpen, GitBranch } from "lucide-react";
 import { hint, repoSlug, suggestedProject } from "./diagnostics.js";
 import mascot from "./brand/symbol.svg";
 
+import { publicRequests } from "./publicRequests.js";
 export function Clone({
+  login,
   draft,
   rememberSource,
   dialog,
@@ -53,7 +55,7 @@ export function Clone({
     write([]);
     type("https://github.com/" + repo.slug);
     markPrivate(repo.private);
-    if (!repo.private) loadInfo(repo.slug, !!repo.resuming);
+    if (!repo.private) loadInfo(repo.slug, !!repo.resuming, !repo.fresh);
   }
   const busy = cloning || installingGit;
   const request = useRef(0);
@@ -103,17 +105,21 @@ export function Clone({
       });
     }
   }
-  async function loadInfo(slug, resuming = false) {
+  async function loadInfo(slug, resuming = false, reuse = false) {
     const id = ++request.current;
     expand(false);
     preview({ slug, loading: true });
     try {
       const get = async (suffix) => {
-        const r = await fetch("https://api.github.com/repos/" + slug + suffix, {
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-          signal: AbortSignal.timeout(10000),
-        });
+        const r = await publicRequests(login)(
+          "https://api.github.com/repos/" + slug + suffix,
+          {
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(10000),
+            cache: reuse ? "default" : "reload",
+          },
+        );
         if (suffix === "/releases/latest" && r.status === 404) return null;
         if (!r.ok)
           throw Object.assign(new Error("GitHub returned " + r.status), {
@@ -716,6 +722,7 @@ export function ReleaseChoice({
   const [error, fail] = useState("");
   const chosen = files.find((f) => f.name === selection);
   const terminal = terminalDownload(guide, chosen);
+  const action = downloads.action({ file: chosen, slug, tag });
   function save() {
     dialog.current.close();
     downloads.start({ file: chosen, slug, tag, terminal, setup });
@@ -854,9 +861,11 @@ export function ReleaseChoice({
             {initial && !suggested && files.length > 1 && (
               <code>{chosen.name}</code>
             )}
-            {downloads.job ? (
-              <p>Finish or dismiss the current download to start another.</p>
-            ) : (
+            {action === "full" ? (
+              <p>Queue full. Remove a file to add another.</p>
+            ) : action === "queued" ? (
+              <p>Already in your queue.</p>
+            ) : action === "current" ? null : (
               <p className="trustNote">
                 Only download from a publisher you trust.
                 {!chosen.digest && " Hatch can only check the file size."}
@@ -867,14 +876,18 @@ export function ReleaseChoice({
               disabled={cloning}
               onClick={isTauri() ? save : download}
             >
-              {downloads.job ? (
+              {action === "current" ? (
                 "View current download"
+              ) : action === "full" || action === "queued" ? (
+                "View downloads"
               ) : (
                 <>
                   {" "}
-                  {installer && !terminal
-                    ? "Download installer"
-                    : "Download file"}{" "}
+                  {action === "add"
+                    ? "Add to queue"
+                    : installer && !terminal
+                      ? "Download installer"
+                      : "Download file"}{" "}
                   · {(chosen.size / 1000000).toFixed(1)} MB
                 </>
               )}

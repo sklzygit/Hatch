@@ -1,3 +1,5 @@
+import { catalogue, matchesApp, savedLinks } from "./discover.js";
+import { sourceFor } from "./appUpdates.js";
 import { createPortal } from "react-dom";
 import React, { useState, useRef, useEffect } from "react";
 import { Search, AppWindow, FolderOpen, ArrowRight } from "lucide-react";
@@ -11,6 +13,7 @@ export default function QuickFind({
   actions,
   disabled,
   choose,
+  review,
   dark,
 }) {
   const ref = useRef(null),
@@ -69,7 +72,23 @@ export default function QuickFind({
       Icon: ArrowRight,
       label: "Action",
     }));
-  const results = [...rows, ...commands];
+  const linked = groups ? savedLinks(apps, sourceFor) : null;
+  const suggestions =
+    linked && query.trim().length >= 2
+      ? catalogue
+          .filter(
+            (a) => matchesApp(a, query) && !linked.has(a.slug.toLowerCase()),
+          )
+          .map((app) => ({
+            id: app.slug,
+            name: app.name,
+            detail: app.slug,
+            Icon: ArrowRight,
+            label: "View downloads",
+            run: () => review(app.slug),
+          }))
+      : [];
+  const results = [...rows, ...commands, ...suggestions];
   const active = Math.min(index, results.length - 1);
   useEffect(() => {
     ref.current

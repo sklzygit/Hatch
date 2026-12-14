@@ -150,7 +150,7 @@ input {
   width: 172px;
   padding-left: 12px;
 }
-section {
+main > section {
   max-width: 1060px;
   margin: auto;
   padding: 32px 5%;
@@ -287,7 +287,7 @@ p {
   .hero {
     padding: 20px;
   }
-  section {
+  main > section {
     padding: 22px;
   }
   header {
@@ -1006,7 +1006,7 @@ aside :focus-visible,
     width: 100%;
     min-width: 0;
   }
-  section {
+  main > section {
     padding: 12px;
   }
   .hero {
@@ -1635,7 +1635,9 @@ aside strong {
 .accountRepos button span {flex:1; min-width:0}
 .accountRepos button > svg:first-child {color:#ff743d}
 .accountIdentity {display:flex;align-items:center;justify-content:space-between}
-.accountPanel .heading h1 {margin:0}
+.deviceCode {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.deviceCode button {border:1px solid #8886;min-width:118px;justify-content:center}
+.deviceCode span {flex-basis:100%}
 .accountPanel .tabs {flex-wrap:wrap}
 
 .accountAvatar {display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;background:#ff7943;color:#201711;font-size:14px;font-weight:700}
@@ -1658,8 +1660,7 @@ aside strong {
 .runningPage .runnerHead .actions {gap:6px}
 .runningPage .runnerHead .actions button {font-size:14px}
 
-.updateCentre .libraryTitle {margin-bottom:10px}
-.updateCentre>p {margin:0 0 20px;opacity:.8}
+.updateCentre>p {opacity:.8}
 .updateCentre>h2 {display:flex;align-items:center;gap:9px;font-size:19px;margin:28px 0 8px}
 .updateCentre>h2 small {font-size:14px;opacity:.7}
 .updateCentre .updateRow {gap:14px;justify-content:flex-start}
@@ -1688,3 +1689,23 @@ aside strong {
 
 .settingsPanel .updates summary::after{content:"›";margin-left:auto;font-size:20px;line-height:1}
 .settingsPanel .updates[open] summary::after{transform:rotate(90deg)}
+
+html { scrollbar-gutter: stable; }
+main > header, main > section {
+  max-width: 1060px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+main > section .libraryTitle {
+  min-height: 48px;
+  margin: 0 0 24px;
+  flex-wrap: wrap;
+}
+main > section .libraryTitle h1 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 39px);
+  line-height: 1.2;
+  max-width: 100%;
+}
+main > section .libraryTitle:has(+ p) { margin-bottom: 6px; }
+main > section .libraryTitle + p { line-height: 1.5; margin: 0 0 24px; }

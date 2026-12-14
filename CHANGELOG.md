@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- Copy your GitHub sign-in code and stay signed in with automatic session renewal.
+- Browse featured apps, search public GitHub projects and filter Windows downloads in Discover.
+- Explore trending projects and recent releases. View featured screenshots and release notes, save a personal wishlist and get local suggestions.
+- See linked installed apps, share project links and return to the Library from Discover.
+- Queue downloads, review each file and revisit recent projects after restarting Hatch.
+- Align sidebar page headings and content across window sizes.
+
 ## 0.7.0
 
 - Install Hatch with an animated Windows setup and choose whether to add a desktop shortcut.

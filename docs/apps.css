@@ -1,0 +1,84 @@
+.appDirectory {
+  width: min(90%, 1200px);
+  margin: clamp(38px, 6vw, 100px) auto;
+  overflow-wrap: anywhere;
+}
+.appDirectory h1 {
+  font-size: clamp(44px, 7vw, 96px);
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+  margin: 22px 0;
+}
+.appDirectory h1 span,
+.appDirectory small,
+.appDirectory li a {
+  color: var(--orange);
+}
+.appDirectory small {
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+.appDirectory p,
+.appDirectory ol {
+  font-size: clamp(17px, 1.6vw, 22px);
+  color: #cdcac6;
+  max-width: 66ch;
+}
+.appDirectory li {
+  margin: 12px 0;
+}
+.appDirectory h2 {
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -0.04em;
+  margin: 60px 0 20px;
+}
+.appDirectory .jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.appDirectory .jump a {
+  padding: 12px 20px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-weight: 620;
+  border: 1px solid var(--line);
+}
+.appDirectory a.primary {
+  background: var(--orange);
+  color: #181414;
+}
+.appDirectory .entries {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.appDirectory .entry {
+  border: 1px solid var(--line);
+  padding: 24px;
+  border-radius: 14px;
+  background: #212120;
+  text-decoration: none;
+}
+.appDirectory .entry:hover,
+.appDirectory .jump a:hover {
+  border-color: var(--orange);
+}
+.appDirectory h3 {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  margin: 12px 0;
+}
+.appDirectory .entry p,
+.appDirectory p.note {
+  font-size: 16px;
+  margin-bottom: 0;
+}
+.appDirectory p.note {
+  border-left: 3px solid var(--orange);
+  padding: 4px 16px;
+}

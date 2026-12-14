@@ -11,7 +11,7 @@ export function localServer(lines) {
   }
   return null;
 }
-export const hatchVersion = "0.7.0";
+export const hatchVersion = "0.8.0";
 
 // Specific causes come before generic symptoms. Only fixed labels go into reports.
 const rules = [

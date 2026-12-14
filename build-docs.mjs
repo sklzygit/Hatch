@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   Download,
   Rocket,
+  Compass,
   Link,
   Folder,
   Terminal,
@@ -49,6 +50,7 @@ const groups = [
   [
     "Using Hatch",
     {
+      "Discover apps": Compass,
       "Get a Windows download": Package,
       "Desktop apps and websites": Monitor,
       "Open with Hatch": Link,
@@ -185,6 +187,11 @@ ${shared("header").replace('aria-current="page" ', "").replace('href="docs.html"
 <article>${body}</article><aside id="outline"></aside></main>${shared("footer")}</body></html>\n`,
 );
 
+import { buildAppPages } from "./build-app-pages.mjs";
+buildAppPages(
+  shared("header").replace('aria-current="page" ', ""),
+  shared("footer"),
+);
 const privacy = read("extension.md").split("## Privacy and removal\n")[1];
 writeFileSync(
   "docs/privacy.html",

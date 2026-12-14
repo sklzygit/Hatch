@@ -1,0 +1,32 @@
+.transfers section {
+  margin: 24px 0;
+}
+.transferRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  flex-wrap: wrap;
+}
+.transferRow + .transferRow {
+  border-top: 1px solid #8884;
+}
+.transferRow > div,
+.transferRow h2 {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.transferRow small {
+  display: block;
+  margin-top: 5px;
+  opacity: 0.8;
+}
+.transfers progress {
+  width: 100%;
+  accent-color: #ff773e;
+}
+.downloadDialog .queueLink {
+  display: block;
+  margin-bottom: 12px;
+}

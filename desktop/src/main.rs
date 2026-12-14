@@ -243,6 +243,7 @@ fn main() {
             account::github_logout,
             account::github_device_page,
             account::github_repos,
+            account::discover::discover_public,
             account::clone_private,
             git_updates::project_update,
             workspace::start_project,

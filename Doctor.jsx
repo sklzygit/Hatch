@@ -58,7 +58,9 @@ export default function Doctor({
   const missing = shortcuts && shortcuts.filter((a) => !a.ready);
   return (
     <div className="library doctor helpPage">
-      <h1>Help</h1>
+      <div className="libraryTitle">
+        <h1>Help</h1>
+      </div>
       <div className="panel">
         <h2>Project won’t start?</h2>
         <p>Check what’s missing before changing anything.</p>

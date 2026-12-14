@@ -286,7 +286,9 @@ export function Running({ runs, open, started, recover, busy, library }) {
   );
   return (
     <div className="workspace runningPage">
-      <h1>Running</h1>
+      <div className="libraryTitle">
+        <h1>Running</h1>
+      </div>
       {runs.error && (
         <article role="alert">
           Hatch couldn’t refresh this list. Trying again…

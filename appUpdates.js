@@ -72,6 +72,7 @@ export async function checkRelease(slug, arch, request = fetch) {
     throw Error("No stable version to compare.");
   return {
     tag: data.tag_name.slice(0, 150),
+    published: Date.parse(data.published_at) || null,
     notes: typeof data.body === "string" ? data.body.slice(0, 6000) : "",
     plan,
   };

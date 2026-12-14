@@ -1,0 +1,398 @@
+.discovery > p {
+  opacity: 0.84;
+}
+.discoverGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 16px;
+}
+.discoverCard.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 19px;
+  margin: 0;
+  min-width: 0;
+  border-radius: 15px;
+}
+.discoverHead,
+.discoverFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.discoverCard h2 {
+  font-size: 21px;
+  margin: 15px 0 3px;
+  letter-spacing: -0.6px;
+}
+.discoverCard small {
+  font:
+    12px "Geist Mono Variable",
+    monospace;
+  opacity: 0.72;
+  overflow-wrap: anywhere;
+}
+.discoverCard p {
+  line-height: 1.48;
+  flex: 1;
+  margin: 14px 0 19px;
+}
+.discoverCard button {
+  font-size: 14px;
+  gap: 5px;
+  padding: 9px;
+}
+.discoverCard button[aria-pressed="true"] {
+  color: #de5118;
+}
+.dark .discoverCard button[aria-pressed="true"] {
+  color: #ff894f;
+}
+.discoverFoot {
+  border-top: 1px solid #8883;
+  padding-top: 13px;
+}
+.discoverFoot button:first-child {
+  background: #8882;
+}
+.discoverFoot button:first-child:hover {
+  background: #ff7844;
+  color: #201610;
+}
+.discoverFoot span:empty {
+  display: none;
+}
+.discovery > label input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin: 7px 0 16px;
+  border: 1px solid #8885;
+  border-radius: 7px;
+}
+
+.discoverIcon {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.discoverCard {
+  position: relative;
+}
+.discoverCard button.detailLink {
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  text-align: left;
+  background: none;
+}
+.detailLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+}
+.discoverCard:has(.detailLink:hover) {
+  border-color: #ff7844;
+}
+.discoverHead button,
+.discoverFoot button {
+  position: relative;
+  z-index: 1;
+}
+.discoverDetail {
+  max-height: 90vh;
+  overflow: auto;
+}
+.detailTitle {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.detailTitle img {
+  border-radius: 10px;
+}
+.detailTitle button {
+  margin-left: auto;
+}
+.detailTitle h2 {
+  margin: 0 0 3px;
+}
+.discoverDetail .detailChecks small {
+  font-family: inherit;
+  font-weight: 400;
+}
+.discoverDetail small,
+.discoverDetail figcaption {
+  display: block;
+  font-size: 13px;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.discoverDetail figure {
+  margin: 0;
+}
+.discoverDetail figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 34vh;
+  margin: 0 auto 10px;
+  border-radius: 8px;
+}
+.discoverDetail .photoButton {
+  background: #8882;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.detailChecks {
+  display: block;
+  background: #8881;
+  margin: 18px 0;
+  border-radius: 9px;
+  padding: 14px;
+  line-height: 1.55;
+}
+.detailChecks small {
+  margin-top: 4px;
+}
+.discovery .libraryControls {
+  display: flex;
+  gap: 10px;
+}
+.discovery .libraryControls .find {
+  min-width: 0;
+  flex: 1;
+}
+.discovery .libraryControls .primary {
+  white-space: nowrap;
+}
+.repoLetter {
+  display: grid;
+  place-items: center;
+  background: #ff733e25;
+  color: #bd491c;
+  font-size: 22px;
+  font-weight: 750;
+}
+.dark .repoLetter {
+  color: #ff925e;
+}
+.repoSignals,
+.searchTools,
+.searchFeedback {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.repoSignals {
+  font-size: 13px;
+  justify-content: space-between;
+}
+.searchTools select,
+.searchTools button {
+  font: inherit;
+  background: #8882;
+  color: inherit;
+  border: 1px solid #8883;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.searchTools button[aria-pressed="true"] {
+  border-color: #ff7844;
+  background: #ff784421;
+}
+.searchTools option {
+  color: CanvasText;
+  background: Canvas;
+}
+.searchFeedback {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.searchFeedback button {
+  margin-left: auto;
+  padding: 6px 10px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.discoveryOptions label,
+.dark .discoveryOptions label {
+  color: inherit;
+}
+.discoveryOptions .actions button {
+  margin: 0;
+}
+.discovery .libraryControls input:focus-visible {
+  outline: none;
+}
+.discovery .libraryControls .find:focus-within {
+  outline: 2px solid #ff7844;
+}
+.discovery .searchTools button:focus-visible {
+  outline: 2px solid #ff7844;
+}
+.moreSearch {
+  justify-content: center;
+  margin: 20px auto;
+}
+.discoverCard .detailLink,
+.discoverCard p,
+.discoverDetail p {
+  overflow-wrap: anywhere;
+}
+.discoverCard p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: auto;
+}
+.discoverCard .detailLink {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  display: block;
+}
+.discoverCard small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.discoveryOptions form {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: 20px;
+}
+.discoveryOptions .filterFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.discoveryOptions .filterFields label:first-child {
+  grid-column: 1/-1;
+}
+.discoveryOptions label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.discoveryOptions .filterFields label {
+  display: block;
+  margin: 0;
+  font-weight: 600;
+}
+.discoveryOptions select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px;
+  font: inherit;
+  font-weight: 450;
+  background: transparent;
+  color: inherit;
+  border: 1px solid #8887;
+  border-radius: 8px;
+}
+.discoveryOptions option {
+  color: CanvasText;
+  background: Canvas;
+}
+.discoveryOptions input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #ff7844;
+}
+.discoveryOptions p {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.discoveryOptions .actions {
+  justify-content: space-between;
+}
+.activeDiscovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.activeDiscovery button {
+  border-radius: 20px;
+  background: #ff79441a;
+  padding: 6px 11px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  gap: 5px;
+}
+.activeDiscovery svg {
+  width: 14px;
+  height: 14px;
+}
+.limitMessage {
+  flex-basis: 100%;
+  order: 2;
+  color: inherit;
+  opacity: 0.84;
+}
+.searchFeedback strong {
+  margin-right: 6px;
+}
+.discovery form.libraryControls {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.discovery .searchTools button:last-child {
+  margin-left: auto;
+}
+.discovery .moreSearch button:last-child {
+  margin-left: 0;
+}
+
+.shelves,
+.installedMark {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shelves {
+  border-bottom: 1px solid #8884;
+  padding-bottom: 10px;
+  margin: 16px 0;
+}
+.shelves button[aria-pressed="true"] {
+  background: #ff7943;
+  color: #201710;
+}
+.installedMark {
+  font-weight: 600;
+  font-size: 13px;
+}
+.releaseNotes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 210px;
+  overflow: auto;
+}
+.detailChecks details {
+  margin-top: 12px;
+}
+.discoverDetail .actions {
+  flex-wrap: wrap;
+}

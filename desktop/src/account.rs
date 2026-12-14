@@ -1,3 +1,5 @@
+pub mod discover;
+mod renewal;
 mod vault;
 use reqwest::{redirect::Policy, Client};
 use serde_json::{json, Value};
@@ -9,12 +11,15 @@ use std::{
 use tauri::State;
 
 #[derive(Default)]
-pub struct Account(Mutex<Session>);
+pub struct Account(Mutex<Session>, tokio::sync::Mutex<()>);
 #[derive(Default)]
 struct Session {
     generation: u64,
     profile: Value,
     token: String,
+    refresh: String,
+    expires: u64,
+    dirty: bool,
     private: HashSet<String>,
 }
 impl Session {
@@ -45,6 +50,7 @@ impl Account {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn token_for(&self, slug: &str) -> Option<String> {
         let s = self.0.lock().unwrap();
         (!s.token.is_empty() && s.private.contains(&slug.to_ascii_lowercase()))
@@ -216,13 +222,14 @@ pub async fn github_login(
         if s.generation != generation {
             return Err(EXPIRED.into());
         }
-        vault::save(id, token, &profile)?;
-        *s = Session {
+        let mut next = Session {
             generation,
             profile: profile.clone(),
-            token: token.to_owned(),
-            private: HashSet::new(),
+            ..Default::default()
         };
+        next.tokens(&response)?;
+        vault::save(id, &next)?;
+        *s = next;
         return Ok(profile);
     }
 }
@@ -241,36 +248,22 @@ pub async fn github_repos(
     starred: bool,
     page: u32,
 ) -> Result<Value, String> {
-    let (token, generation) = {
-        let s = account.0.lock().unwrap();
-        if s.token.is_empty() {
-            return Err(EXPIRED.into());
-        }
-        (s.token.clone(), s.generation)
-    };
+    let generation = account.0.lock().unwrap().generation;
     let endpoint = if starred {
         "starred?sort=created"
     } else {
         "repos?sort=updated"
     };
-    let result = request(
-        client()?
-            .get(format!(
-                "https://api.github.com/user/{endpoint}&per_page=30&page={}",
-                page.max(1)
-            ))
-            .bearer_auth(token),
-    )
-    .await;
+    let c = client()?;
+    let url = format!(
+        "https://api.github.com/user/{endpoint}&per_page=30&page={}",
+        page.max(1)
+    );
+    let token = account.access(generation, None).await?;
+    let mut result = request(c.get(&url).bearer_auth(&token)).await;
     if matches!(&result, Err(message) if message == EXPIRED) {
-        let mut s = account.0.lock().unwrap();
-        if s.generation == generation {
-            vault::clear(client_id())?;
-            *s = Session {
-                generation: generation + 1,
-                ..Default::default()
-            };
-        }
+        let renewed = account.access(generation, Some(&token)).await?;
+        result = request(c.get(&url).bearer_auth(renewed)).await;
     }
     let result = result?;
     let rows = result.as_array().ok_or(INVALID)?;
@@ -289,7 +282,8 @@ pub async fn clone_private(
     parent: std::path::PathBuf,
 ) -> Result<std::path::PathBuf, String> {
     let token = account
-        .token_for(&slug)
+        .private_access(&slug)
+        .await?
         .ok_or("Choose this repository again from your GitHub account.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = crate::install::Job::begin()?;

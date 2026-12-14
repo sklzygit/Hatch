@@ -8,9 +8,16 @@ fn target(id: &str) -> Vec<u16> {
     format!("Hatch/GitHub/{id}\0").encode_utf16().collect()
 }
 
-pub(super) fn save(id: &str, token: &str, profile: &Value) -> Result<(), String> {
+pub(super) fn save(id: &str, session: &Session) -> Result<(), String> {
     let mut key = target(id);
-    let mut bytes = json!([token, profile]).to_string().into_bytes();
+    let mut bytes = json!([
+        session.token,
+        session.profile,
+        session.refresh,
+        session.expires
+    ])
+    .to_string()
+    .into_bytes();
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: key.as_mut_ptr(),
@@ -37,7 +44,7 @@ pub(super) fn restore(id: &str) -> Option<Account> {
         let parsed = if c.CredentialBlob.is_null() {
             None
         } else {
-            serde_json::from_slice::<(String, Value)>(std::slice::from_raw_parts(
+            serde_json::from_slice::<Value>(std::slice::from_raw_parts(
                 c.CredentialBlob,
                 c.CredentialBlobSize as usize,
             ))
@@ -46,16 +53,25 @@ pub(super) fn restore(id: &str) -> Option<Account> {
         CredFree(ptr.cast());
         parsed
     };
-    let (token, profile) = data?;
+    let data = data?;
+    let token = data.get(0)?.as_str()?.to_owned();
+    let profile = data.get(1)?.clone();
+    let refresh = data[2].as_str().unwrap_or_default().to_owned();
+    let expires = data[3].as_u64().unwrap_or_default();
     field(&profile, "login").ok()?;
     if token.is_empty() {
         return None;
     }
-    Some(Account(Mutex::new(Session {
-        token,
-        profile,
-        ..Default::default()
-    })))
+    Some(Account(
+        Mutex::new(Session {
+            token,
+            refresh,
+            expires,
+            profile,
+            ..Default::default()
+        }),
+        Default::default(),
+    ))
 }
 
 pub(super) fn clear(id: &str) -> Result<(), String> {
@@ -74,7 +90,15 @@ pub(super) fn clear(id: &str) -> Result<(), String> {
 fn restart_and_sign_out() {
     let id = format!("fixture-{}", std::process::id());
     let profile = json!({"login":"fixture"});
-    save(&id, "test-only", &profile).unwrap();
+    save(
+        &id,
+        &Session {
+            token: "test-only".into(),
+            profile: profile.clone(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let account = restore(&id).unwrap();
     assert_eq!(account.0.lock().unwrap().profile, profile);
     assert_eq!(account.0.lock().unwrap().token, "test-only");

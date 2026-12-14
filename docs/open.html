@@ -40,6 +40,8 @@
           </p>
           <a class="action" id="launch">Open in Hatch</a
           ><button id="copy">Copy URL</button>
+          <button id="share">Copy Hatch link</button>
+          <input id="link" readonly aria-label="Hatch link" hidden />
           <details>
             <summary>Create a README badge</summary>
             <p><img src="open-with-hatch.svg" alt="Open with Hatch" /></p>
@@ -52,10 +54,9 @@
       </section>
       <strong>Didn’t open?</strong>
       <p>
-        Start Hatch once on Windows. In v0.4.0, choose
-        <strong
-          >Import from GitHub → Open with Hatch links → Enable links</strong
-        >. You can also copy the URL and paste it into Hatch.
+        Start Hatch once on Windows to register links, then try again.
+        You can also choose <strong>Copy URL</strong> and paste the address
+        into <strong>Import from GitHub</strong>.
       </p>
       <p>
         <a href="https://github.com/sklzygit/Hatch/releases/latest"
@@ -88,9 +89,12 @@
         byId("status").textContent = "";
         byId("launch").removeAttribute("href");
         byId("repo").removeAttribute("href");
+        byId("link").hidden = true;
+        byId("link").value = "";
         byId("snippet").value = "";
         if (!valid) return;
         const slug = match[1] + "/" + name;
+        byId("link").value = base + "open.html#" + slug;
         byId("repo").textContent = slug;
         byId("repo").href = "https://github.com/" + slug;
         byId("launch").href = "hatchdesk://open/" + slug;
@@ -108,6 +112,7 @@
           await navigator.clipboard.writeText(field.value);
           byId("status").textContent = "Copied.";
         } catch {
+          field.hidden = false;
           field.select();
           byId("status").textContent =
             "Press Ctrl+C to copy the selected text.";
@@ -125,6 +130,7 @@
         input.value = byId("repo").href;
         copy(input);
       };
+      byId("share").onclick = () => copy(byId("link"));
       byId("markdown").onclick = () => copy(byId("snippet"));
       fromLink();
     </script>
