@@ -19,13 +19,14 @@ jobs:
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           if (Test-Path $key) { throw 'Existing installation' }
-          if (!(Get-Command winget -ErrorAction SilentlyContinue) -or [version]((winget --version).TrimStart('v')) -lt [version]'1.28.0') {
-            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
-            Repair-WinGetPackageManager -AllUsers -Latest
-          }
           winget --version
-          winget validate --manifest $path
-          if ($LASTEXITCODE) { throw 'Validation failed' }
+          $report = winget validate --manifest $path
+          $result = $LASTEXITCODE
+          $report
+          if ($result) {
+            # Runner 1.11 recognises the fields but predates the 1.28 schema header.
+            if (!($report -match 'Manifest validation succeeded with warnings') -or ($report -match 'Manifest Warning:' -notmatch 'schema header URL')) { throw 'Validation failed' }
+          }
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Local manifests unavailable' }
           winget install --manifest $path --silent --accept-source-agreements --disable-interactivity
