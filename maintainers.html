@@ -1,0 +1,32 @@
+<main class="dev">
+<small>For maintainers</small>
+<h1>Make your app easier to install<span>.</span></h1>
+<p class="devIntro">See what Hatch finds in your latest GitHub release. Give Windows users a README button that opens your project for review.</p>
+<form id="checker">
+<div class="row">
+<div class="grow"><label for="slug">Public GitHub repository</label><input id="slug" required autocomplete="off" maxlength="200" spellcheck="false" placeholder="owner/repository or GitHub URL"></div>
+<div><label for="arch">Processor</label><select id="arch"><option value="x64">Windows x64</option><option value="arm64">Windows ARM64</option></select></div>
+<button class="go">Check release</button></div>
+<div class="split"><span>Only enter public projects. Your browser sends the repository name to GitHub.</span><button type="button" id="sample">Try Hatch as an example →</button></div>
+</form>
+<noscript>Enable JavaScript to check releases. You can still use the release checklist below.</noscript>
+<p role="status" id="status"></p>
+<div hidden id="results">
+<div class="grid">
+<article><small>Discover preview</small><h2 id="name"></h2><p id="owner"></p><p id="about"></p><a id="try">Preview Open with Hatch →</a></article>
+<article><small id="tag"></small><h2 id="verdict"></h2><p><code id="choice"></code></p><p id="advice"></p><p id="example"></p></article>
+</div>
+<article><div class="split"><h2>Add to your README</h2><img src="open-with-hatch.svg" alt="Open with Hatch"></div>
+<p>Paste the Markdown into your README. Visitors can review the repository before they choose to open Hatch.</p>
+<label for="badge">Markdown</label><textarea id="badge" readonly rows="3"></textarea>
+<button data-copy="badge" class="go">Copy Markdown</button>
+<p><label for="link">Shareable link</label><input readonly id="link"></p>
+<button data-copy="link">Copy link</button><span role="status" id="feedback"></span></article>
+</div>
+<section class="guide"><h2>Before you publish</h2>
+<ol><li>Attach built files to a stable GitHub release. Automatic source archives usually need a build step.</li>
+<li>Label each Windows download with the processor and whether it’s an installer or portable app.</li>
+<li>Explain prerequisites, the first launch and how to uninstall in your README.</li></ol>
+<p>This check uses release metadata and filenames. It never downloads, runs or certifies your app. A preview doesn’t guarantee a featured listing.</p>
+<a href="docs.html#discover-apps">How Discover works →</a></section>
+</main><script type="module" src="developer.js"></script>

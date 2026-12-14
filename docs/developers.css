@@ -1,0 +1,150 @@
+.dev {
+  width: min(90%, 1150px);
+  margin: clamp(36px, 6vw, 90px) auto;
+  overflow-wrap: anywhere;
+}
+.dev h1 {
+  font-size: clamp(40px, 5.2vw, 74px);
+  font-weight: 850;
+  line-height: 1.04;
+  max-width: 17ch;
+}
+.dev h1 span,
+.dev small,
+.dev a {
+  color: var(--orange);
+}
+.dev small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.dev p {
+  color: #c9c6c2;
+  max-width: 62ch;
+}
+.dev .devIntro {
+  font-size: clamp(17px, 1.6vw, 21px);
+}
+.dev form,
+.dev article {
+  background: #201f1e;
+  border: 1px solid var(--line);
+  padding: clamp(18px, 3vw, 34px);
+  border-radius: 16px;
+}
+.dev form {
+  margin: 32px 0 24px;
+}
+.dev .row,
+.dev .split {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dev .grow {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.dev input,
+.dev select,
+.dev button,
+.dev textarea {
+  border: 1px solid #615d59;
+  border-radius: 9px;
+  padding: 12px 15px;
+  font: inherit;
+  background: #151515;
+  color: inherit;
+  max-width: 100%;
+}
+.dev label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.dev input,
+.dev textarea {
+  width: 100%;
+}
+.dev button {
+  cursor: pointer;
+  font-weight: 650;
+}
+.dev button:hover {
+  border-color: var(--orange);
+}
+.dev .go {
+  background: var(--orange);
+  color: #181414;
+  border-color: transparent;
+}
+.dev .split {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-size: 14px;
+  color: #cac7c3;
+}
+.dev .split button {
+  background: none;
+  padding: 0;
+  border: none;
+  color: var(--orange);
+}
+.dev .grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr 1fr;
+}
+.dev article {
+  min-width: 0;
+}
+.dev h2 {
+  font-size: clamp(25px, 2.4vw, 34px);
+  line-height: 1.14;
+}
+.dev code {
+  background: #141414;
+  padding: 8px;
+  border-radius: 6px;
+}
+.dev #badge {
+  margin-bottom: 10px;
+  resize: vertical;
+}
+.dev #results > article {
+  margin-top: 20px;
+}
+.dev #status,
+.dev #feedback {
+  color: #ffad87;
+}
+.dev .guide {
+  margin-top: 42px;
+}
+.dev img {
+  max-width: 100%;
+}
+.dev li {
+  margin: 12px 0;
+}
+.dev a:focus-visible,
+.dev :is(button, textarea, input, select):focus-visible {
+  outline: 2px solid #ffa57e;
+  outline-offset: 3px;
+}
+@media (max-width: 780px) {
+  .dev .grid {
+    grid-template-columns: 1fr;
+  }
+  .dev .row > * {
+    width: 100%;
+  }
+  .dev .grow {
+    flex-basis: 100%;
+  }
+}

@@ -54,7 +54,7 @@ export function buildAppPages(header, footer) {
       slug = escape(app.slug);
     page(
       path(app),
-      app.name + " for Windows",
+      "How to download " + app.name + " for Windows",
       app.description +
         " Learn how to check Windows downloads on GitHub with Hatch.",
       `
@@ -63,6 +63,7 @@ export function buildAppPages(header, footer) {
  <p>${escape(app.description)}</p>
  <div class="jump"><a class="primary" href="open.html#${slug}">Open with Hatch ↗</a><a href="https://github.com/${slug}">${slug} ↗</a></div>
  <h2>Get ${name} on Windows</h2>
+ <p>Prefer to download directly? Visit <a href="https://github.com/${slug}/releases">the project’s releases</a> and use the <a href="download-from-github.html">file selection guide</a>. To check with Hatch, follow these steps.</p>
  <ol><li><a href="docs.html#choose-a-download">Install Hatch</a> and open it once.</li>
  <li>Choose <strong>Open with Hatch</strong> above. Check that the repository is <strong>${slug}</strong> and choose <strong>Open in Hatch</strong>.</li>
  <li>Choose <strong>Check for downloads</strong>. Review the file and publisher before continuing. If there’s no clear match, read the <a href="https://github.com/${slug}#readme">project instructions</a>.</li></ol>

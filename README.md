@@ -107,9 +107,11 @@ Hatch supports optional one-click starts for previously approved commands. To op
 
 ## Open with Hatch
 
+**Maintainers** can [check a release](https://openhatch.app/developers.html) against Hatch’s Windows download rules and generate a README badge without installing anything.
+
 The [Open with Hatch extension](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo) adds an **Open with Hatch** split button with GitHub's original Code menu on public GitHub repositories. It also offers a toolbar shortcut to copy the repository address.
 
-Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [badge generator](https://openhatch.app/open.html). Open Hatch once on Windows. Links only prefill the repository address. Hatch waits for you to approve downloads.
+Try the [link setup guide](https://openhatch.app/docs.html#open-with-hatch) and [link generator](https://openhatch.app/open.html). Open Hatch once on Windows. Links only prefill the repository address. Hatch waits for you to approve downloads.
 
 ## Use the CLI
 

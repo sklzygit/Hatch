@@ -203,3 +203,6 @@ writeFileSync(
 <main>${marked.parse(privacy.replace("### Open with Hatch", "# Open with Hatch"))}</main>
 ${shared("footer")}</body></html>\n`,
 );
+
+import { buildGrowth } from "./build-growth.mjs";
+await buildGrowth(shared("header").replace('aria-current="page" ', ""),shared("footer"));
