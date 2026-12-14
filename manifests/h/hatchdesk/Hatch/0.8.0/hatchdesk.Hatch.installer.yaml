@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: hatchdesk.Hatch
+PackageVersion: 0.8.0
+InstallerType: nullsoft
+Scope: user
+UpgradeBehavior: install
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+AppsAndFeaturesEntries:
+- DisplayName: Hatch
+  Publisher: hatchdesk
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/sklzygit/Hatch/releases/download/v0.8.0/Hatch-Setup-x64.exe
+  InstallerSha256: DBF24F0DD4AB1E26BDA306FA6731F008DCFD345FEAEEF57C0150BA53CD9C82C8
+ManifestType: installer
+ManifestVersion: 1.28.0

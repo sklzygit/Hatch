@@ -1,0 +1,39 @@
+name: WinGet package check
+on:
+  push:
+    branches: [qa/winget-080]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test Hatch install and removal on a clean runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
+          if (Test-Path $key) { throw 'Existing installation' }
+          if (!(Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-Module Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
+            Repair-WinGetPackageManager -AllUsers -Latest
+          }
+          winget --version
+          winget validate --manifest $path
+          if ($LASTEXITCODE) { throw 'Validation failed' }
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE) { throw 'Local manifests unavailable' }
+          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          $info = Get-ItemProperty $key
+          $info | Select-Object DisplayName,Publisher,DisplayVersion
+          if ($info.DisplayVersion -ne '0.8.0' -or $info.Publisher -ne 'hatchdesk') {throw 'Unexpected installation'}
+          $exe = Join-Path ($info.InstallLocation.Trim('"')) 'hatchdesk-desktop.exe'
+          if (!(Test-Path $exe)) {throw 'App missing'}
+          winget uninstall --manifest $path --silent --disable-interactivity
+          if ($LASTEXITCODE -or (Test-Path $key) -or (Test-Path $exe)) {throw 'Uninstall failed'}
