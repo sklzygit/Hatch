@@ -120,14 +120,14 @@ fn registered() -> Vec<String> {
     found
 }
 
-fn file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join("apps.json"))
 }
-fn read(path: &Path) -> Result<Vec<String>, String> {
+pub(crate) fn read(path: &Path) -> Result<Vec<String>, String> {
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes)
             .map_err(|_| "Could not read your saved apps. The list was left untouched.".into()),
@@ -144,9 +144,19 @@ fn write(path: &Path, list: &[String]) -> std::io::Result<()> {
     temp.persist(path)?;
     Ok(())
 }
-fn describe(list: Vec<String>) -> Vec<Value> {
+fn describe(list: Vec<String>, documents: Option<PathBuf>) -> Vec<Value> {
+    let root = documents.map(|dir| dir.join("Hatch").join("Apps"));
     list.into_iter()
-        .map(|path| crate::metadata::app(&path, ready(&path)))
+        .map(|path| {
+            let mut item = crate::metadata::app(&path, ready(&path));
+            if root
+                .as_ref()
+                .is_some_and(|dir| Path::new(&path).starts_with(dir))
+            {
+                item["inHatchFolder"] = Value::Bool(true);
+            }
+            item
+        })
         .collect()
 }
 
@@ -166,7 +176,8 @@ pub async fn check_shortcuts(app: tauri::AppHandle) -> Result<Vec<Value>, String
 #[tauri::command]
 pub async fn saved_apps(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
     let path = file(&app)?;
-    tauri::async_runtime::spawn_blocking(move || read(&path).map(describe))
+    let docs = app.path().document_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || read(&path).map(|list| describe(list, docs)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -257,7 +268,7 @@ fn update(
     Ok(())
 }
 
-fn edit_saved(
+pub(crate) fn edit_saved(
     state: &Library,
     path: &Path,
     old: Option<String>,
@@ -293,6 +304,34 @@ fn edit_saved(
     Ok(list)
 }
 
+fn add_batch(state: &Library, path: &Path, paths: Vec<String>) -> Result<Vec<String>, String> {
+    if paths.is_empty() || paths.len() > 100 {
+        return Err("Choose between 1 and 100 apps.".into());
+    }
+    let options = state.0.lock().unwrap().clone();
+    let mut last = state.1.lock().unwrap();
+    let mut list = read(path)?;
+    for item in paths {
+        update(&mut list, &options, None, Some(item))?;
+    }
+    write(path, &list).map_err(|e| e.to_string())?;
+    *last = None;
+    Ok(list)
+}
+
+#[tauri::command]
+pub async fn add_apps(
+    app: tauri::AppHandle,
+    state: State<'_, Library>,
+    paths: Vec<String>,
+) -> Result<Vec<Value>, String> {
+    let list = add_batch(&state, &file(&app)?, paths)?;
+    let docs = app.path().document_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || describe(list, docs))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn edit_app(
     app: tauri::AppHandle,
@@ -302,7 +341,8 @@ pub async fn edit_app(
     restore: Option<bool>,
 ) -> Result<Vec<Value>, String> {
     let list = edit_saved(&state, &file(&app)?, old, new, restore.unwrap_or(false))?;
-    tauri::async_runtime::spawn_blocking(move || describe(list))
+    let docs = app.path().document_dir().ok();
+    tauri::async_runtime::spawn_blocking(move || describe(list, docs))
         .await
         .map_err(|e| e.to_string())
 }
@@ -343,6 +383,28 @@ pub fn shell_open(path: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn batch_checks_every_app_before_writing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("apps.json");
+        let state = Library::default();
+        let apps: Vec<_> = ["A.exe", "B.exe"]
+            .iter()
+            .map(|n| {
+                let p = dir.path().join(n);
+                std::fs::write(&p, b"fixture").unwrap();
+                p.display().to_string()
+            })
+            .collect();
+        write(&path, &[]).unwrap();
+        state.0.lock().unwrap().push(apps[0].clone());
+        assert!(add_batch(&state, &path, apps.clone()).is_err());
+        assert!(add_batch(&state, &path, vec![apps[0].clone(); 2]).is_err());
+        assert!(read(&path).unwrap().is_empty());
+        *state.0.lock().unwrap() = apps.clone();
+        assert_eq!(add_batch(&state, &path, apps.clone()).unwrap(), apps);
+        assert_eq!(read(&path).unwrap(), apps);
+    }
     #[test]
     fn undo_restores_only_the_last_shortcut_once_in_its_original_position() {
         let dir = tempfile::tempdir().unwrap();
@@ -529,7 +591,7 @@ fn main(){{std::fs::write("opened","{version}").unwrap();}}"#
         assert_eq!(read(&path).unwrap(), list);
         let other = root.path().join("Moved.exe");
         fs::rename(exe, &other).unwrap();
-        assert_eq!(describe(list.clone())[0]["ready"], false);
+        assert_eq!(describe(list.clone(), None)[0]["ready"], false);
         let b = other.display().to_string();
         update(
             &mut list,
@@ -539,7 +601,7 @@ fn main(){{std::fs::write("opened","{version}").unwrap();}}"#
         )
         .unwrap();
         write(&path, &list).unwrap();
-        assert_eq!(describe(read(&path).unwrap())[0]["ready"], true);
+        assert_eq!(describe(read(&path).unwrap(), None)[0]["ready"], true);
         update(&mut list, &[], Some(b), None).unwrap();
         write(&path, &list).unwrap();
         assert!(read(&path).unwrap().is_empty());

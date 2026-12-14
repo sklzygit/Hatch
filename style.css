@@ -1570,6 +1570,15 @@ aside strong {
 .firstRunFooter button {font-size:14px}
 
 .downloadedApp {overflow-wrap:anywhere}
+.downloadedApp h3 {font-size:21px;letter-spacing:-.025em;margin:12px 0}
+.downloadedApp .fileReview {background:#8881;border:1px solid #8883;border-radius:10px;padding:12px 14px}
+.downloadedApp .fileReview > bdi {font-weight:600;user-select:text}
+.downloadedApp .fileReview p {margin:4px 0 0}
+.downloadedApp summary {cursor:pointer;padding:10px 0;font-size:13px}
+.downloadedApp > button {display:inline-flex}
+.downloadedApp .fileFooter {display:flex;align-items:start;justify-content:space-between;gap:8px;margin-top:8px}
+.downloadedApp .fileFooter details {min-width:0}
+.downloadedApp .fileFooter > button {margin:0}
 .downloadedApp button {margin:6px 8px 6px 0}
 .downloadedApp select {display:block;width:100%;max-width:100%;margin:6px 0;padding:10px;border:1px solid #8886;border-radius:8px;background:transparent;color:inherit}
 .dark .downloadedApp select {color-scheme:dark}

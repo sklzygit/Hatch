@@ -12,6 +12,8 @@ mod metadata;
 mod portable;
 mod publisher;
 mod python_packages;
+mod self_update;
+mod storage;
 mod terminal;
 mod workspace;
 #[tauri::command]
@@ -209,8 +211,15 @@ fn main() {
     tauri::Builder::default()
         .manage(links::Inbox(std::sync::Mutex::new(incoming)))
         .plugin(tauri_plugin_single_instance::init(links::forward))
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .pubkey(include_str!("../update.pub").trim())
+                .build(),
+        )
+        .manage(self_update::Pending::default())
         .manage(terminal::Terminal::default())
         .manage(apps::Library::default())
+        .manage(storage::RecentCopy::default())
         .manage(account::Account::restore())
         .manage(downloads::Downloads::default())
         .manage(workspace::Workspace::default())
@@ -256,6 +265,7 @@ fn main() {
             apps::find_apps,
             apps::pick_app,
             apps::edit_app,
+            apps::add_apps,
             apps::launch_app,
             download_release,
             downloads::save_release,
@@ -263,12 +273,21 @@ fn main() {
             downloads::show_download,
             downloads::download_publisher,
             downloads::prepare_download,
+            storage::project_folder,
+            storage::open_hatch_folder,
+            storage::storage_report,
+            storage::inspect_folder,
+            storage::copy_saved_app,
+            storage::restore_saved_app,
+            storage::clean_download,
             host_arch,
             preview_tools,
             github::git_available,
             git_download_page,
             install::install_git,
             open_releases,
+            self_update::prepare_hatch_update,
+            self_update::install_hatch_update,
             open_feedback,
             install::install,
             install::cancel_install

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { saveSource, sourceFor, validVersion } from "./appUpdates.js";
 import {
@@ -6,6 +6,7 @@ import {
   installedCandidates,
   suggestedProgram,
   initialProgram,
+  newInstallation,
 } from "./releases.js";
 
 export default function DownloadedApp({
@@ -15,13 +16,15 @@ export default function DownloadedApp({
   tag,
   terminal,
   savedApps,
+  finish,
+  setInspection,
   openApps,
   openLibrary,
   busy,
   setBusy,
 }) {
   const action = openApps && !terminal ? downloadAction(file) : null;
-  const [phase, stage] = useState("saved"),
+  const [phase, stage] = useState(action === "setup" ? "checking" : "saved"),
     [error, fail] = useState(""),
     [before, snapshot] = useState([]),
     [options, list] = useState([]),
@@ -37,33 +40,93 @@ export default function DownloadedApp({
       .pop()
       .replace(/\.exe$/i, "");
   const installer = action === "setup";
+  const panel = useRef(null);
+  const pending = useRef(false);
   const [publisher, setPublisher] = useState(null);
-  function review() {
-    run(async () => {
-      if (installer || action === "portable") {
-        const name = await invoke("download_publisher", { path });
+  useEffect(() => {
+    setInspection(phase === "checking" || phase === "blocked" ? phase : null);
+    return () => setInspection(null);
+  }, [phase, setInspection]);
+  useEffect(() => {
+    if (phase !== "checking") return;
+    let live = true;
+    invoke("download_publisher", { path })
+      .then((name) => {
+        if (!live) return;
         setPublisher(typeof name === "string" ? name : null);
-      }
-      stage("review");
-    });
-  }
-  async function run(fn) {
-    if (busy) return;
-    setBusy(true);
+        stage("review");
+      })
+      .catch((e) => {
+        if (!live) return;
+        fail(String(e));
+        stage("blocked");
+      });
+    return () => {
+      live = false;
+    };
+  }, [phase, path]);
+
+  // Returning from Windows setup is a hint to look, never proof of installation.
+  useEffect(() => {
+    if (!installer || phase !== "choose" || busy || options.length || !before)
+      return;
+    const dialog = panel.current?.closest("dialog");
+    if (!dialog) return;
+    function onReturn() {
+      if (!dialog.open) return;
+      // Use the same lock as manual selection. A late registry scan must not
+      // replace the list of approved paths after a user browses for a program.
+      run(async () => {
+        const registered = await invoke("find_apps").catch(() => null);
+        if (!registered) return;
+        const match = newInstallation(before, registered, slug);
+        if (match) {
+          fail("");
+          list([match]);
+          select(match);
+          scanned(true);
+        }
+      }, true);
+    }
+    const observer = new MutationObserver(onReturn);
+    observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    window.addEventListener("focus", onReturn);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [installer, phase, busy, options.length, before, slug]);
+  function review() {
     fail("");
+    stage(action === "portable" ? "checking" : "review");
+  }
+  function restartInstaller() {
+    fail("");
+    list([]);
+    select("");
+    scanned(false);
+    setPublisher(null);
+    stage("checking");
+  }
+  async function run(fn, background = false) {
+    if (busy || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    if (!background) fail("");
     try {
       await fn();
     } catch (e) {
       fail(String(e));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
   const suggested = suggestedProgram(options, slug);
   function prepare() {
     run(async () => {
-      if (installer) snapshot(await invoke("find_apps").catch(() => []));
-      const result = await invoke("prepare_download", { path, action });
+      if (installer) snapshot(await invoke("find_apps").catch(() => null));
+      const result = await invoke("prepare_download", { path, action, slug });
       location(result.folder);
       list(result.programs);
       if (!installer) select(initialProgram(result.programs, slug, action));
@@ -73,7 +136,11 @@ export default function DownloadedApp({
   function detect() {
     run(async () => {
       const registered = await invoke("find_apps");
-      const matches = installedCandidates(before, registered, slug);
+      const matches = installedCandidates(
+        before ?? registered,
+        registered,
+        slug,
+      );
       list(matches);
       select(initialProgram(matches, slug, action));
       scanned(true);
@@ -116,22 +183,33 @@ export default function DownloadedApp({
     });
   }
   return (
-    <div className="downloadedApp">
+    <div className="downloadedApp" ref={panel}>
+      {phase === "checking" && <h3 role="status">Checking the publisher…</h3>}
+      {phase === "blocked" && (
+        <>
+          <h3>File check failed</h3>
+          <button
+            disabled={busy}
+            onClick={() => {
+              fail("");
+              stage("checking");
+            }}
+          >
+            Check again
+          </button>
+        </>
+      )}
       {phase === "saved" && (
         <>
-          <h3 role="status">
-            {installer ? "Installer downloaded" : "Download complete"}
-          </h3>
+          <h3 role="status">Download complete</h3>
           <p>
             {terminal
               ? "This tool runs in a terminal. See the project instructions to get started."
-              : installer
-                ? "Review the installer before opening it in Windows."
-                : action === "extract"
-                  ? "Extract the files to use this app."
-                  : action === "portable"
-                    ? "You can add this app to your Library without installing it."
-                    : "Your file is in Downloads."}
+              : action === "extract"
+                ? "Extract the files to use this app."
+                : action === "portable"
+                  ? "You can add this app to your Library without installing it."
+                  : "Your file is in Downloads."}
           </p>
         </>
       )}
@@ -139,69 +217,74 @@ export default function DownloadedApp({
         <button className="primary" disabled={busy} onClick={review}>
           {busy
             ? "Checking file…"
-            : installer
-              ? "Review installer"
-              : action === "extract"
-                ? "Review ZIP"
-                : "Review portable app"}
+            : action === "extract"
+              ? "Review ZIP"
+              : "Review portable app"}
         </button>
       )}
       {phase === "review" && (
         <>
-          <h3>
+          <h3 role="status">
             {installer
               ? "Open the Windows installer?"
               : action === "extract"
                 ? "Extract this ZIP?"
                 : "Add this portable program?"}
           </h3>
-          <code>{file.name}</code>
-          {(installer || action === "portable") &&
-            (publisher ? (
-              <p>
-                Signed by{" "}
-                <strong>
-                  <bdi>{publisher}</bdi>
-                </strong>
-              </p>
-            ) : (
-              <p role="alert">
-                Windows couldn’t verify the publisher. If you’re unsure, go
-                back.
-              </p>
-            ))}
+          <div className="fileReview">
+            <bdi>{file.name}</bdi>
+            {(installer || action === "portable") &&
+              (publisher ? (
+                <p>
+                  Signed by{" "}
+                  <strong>
+                    <bdi>{publisher}</bdi>
+                  </strong>
+                </p>
+              ) : (
+                <p role="alert">Windows couldn’t verify the publisher.</p>
+              ))}
+          </div>
           <p>
             {installer
-              ? "Only continue if you trust this installer. It can make changes to your PC."
+              ? "This installer can change your PC. Only open it if you trust the source."
               : action === "extract"
-                ? "Hatch will unpack files into a new folder beside the ZIP in Downloads. Keep that folder to run the app. Nothing will run during extraction."
-                : "Keep this file in Downloads. Hatch will ask before saving a shortcut or opening the program."}
+                ? "Hatch will unpack this app into Documents › Hatch › Apps. Nothing will run."
+                : "Hatch will copy this program to Documents › Hatch › Apps. Nothing will run."}
           </p>
-          <button
-            disabled={busy}
-            onClick={() => {
-              fail("");
-              stage("saved");
-            }}
-          >
-            Back
-          </button>
-          <button disabled={busy} className="primary" onClick={prepare}>
-            {busy
-              ? "Checking file…"
-              : installer
-                ? "Open installer"
-                : action === "extract"
-                  ? "Extract ZIP"
-                  : "Check program"}
-          </button>
+          <div className="programActions">
+            <button
+              className={installer && !publisher ? "primary" : ""}
+              disabled={busy}
+              onClick={() => {
+                if (installer) return finish();
+                fail("");
+                stage("saved");
+              }}
+            >
+              {installer ? "Keep file only" : "Back"}
+            </button>
+            <button
+              disabled={busy}
+              className={installer && !publisher ? "" : "primary"}
+              onClick={prepare}
+            >
+              {busy
+                ? "Checking file…"
+                : installer
+                  ? "Open installer"
+                  : action === "extract"
+                    ? "Extract ZIP"
+                    : "Save portable app"}
+            </button>
+          </div>
         </>
       )}
       {phase === "choose" && (
         <>
           {installer ? (
             <>
-              <h3>
+              <h3 role="status">
                 {options.length
                   ? selected
                     ? "Add this app to Hatch?"
@@ -215,7 +298,9 @@ export default function DownloadedApp({
                   <p>
                     {checked
                       ? "If setup is finished, try again or browse for the app."
-                      : "Complete the installer, then return here to find the app."}
+                      : before
+                        ? "Finish installing, then return here. Hatch will look for the app."
+                        : "Finish installing, then choose Find installed app."}
                   </p>
                   <button className="primary" disabled={busy} onClick={detect}>
                     {busy
@@ -234,8 +319,8 @@ export default function DownloadedApp({
                   {selected ? "Add this app to Hatch?" : "Files extracted"}
                 </h3>
                 <p>
-                  Keep the extracted folder in Downloads so Hatch can open the
-                  app.
+                  Keep the app folder in Documents. You can delete the original
+                  ZIP.
                 </p>
               </>
             )
@@ -282,7 +367,7 @@ export default function DownloadedApp({
                 )}
               {selected &&
                 installer &&
-                before.some(
+                before?.some(
                   (p) => p.toLowerCase() === selected.toLowerCase(),
                 ) && (
                   <p>
@@ -303,6 +388,11 @@ export default function DownloadedApp({
             <button disabled={busy} onClick={browse}>
               {selected ? "Choose another" : "Browse for program"}
             </button>
+            {installer && !selected && (
+              <button disabled={busy} onClick={restartInstaller}>
+                Review installer again
+              </button>
+            )}
           </div>
         </>
       )}
@@ -356,34 +446,43 @@ export default function DownloadedApp({
           Manage installed apps
         </button>
       )}
-      <details>
-        <summary>File details</summary>
-        {folder && action === "extract" && <p className="location">{folder}</p>}
-        <p className="location">{path}</p>
-        <p>
-          {file.digest
-            ? "SHA-256 matches GitHub."
-            : "File size matches. GitHub supplied no checksum."}
-        </p>
-        {phase !== "saved" && (
-          <button
-            disabled={busy}
-            onClick={() => run(() => invoke("show_download"))}
-          >
-            Show in Downloads
+      <div className="fileFooter">
+        <details>
+          <summary>File details</summary>
+          {folder && !installer && <p className="location">{folder}</p>}
+          <p className="location">{path}</p>
+          <p>
+            {file.digest
+              ? "The original download matched GitHub’s SHA-256 checksum."
+              : "The downloaded size matched. GitHub supplied no checksum."}
+          </p>
+          {phase !== "saved" && (
+            <button
+              disabled={busy}
+              onClick={() => run(() => invoke("show_download"))}
+            >
+              Show in Downloads
+            </button>
+          )}
+          {openApps &&
+            !terminal &&
+            (phase === "added" || phase === "opened") && (
+              <button
+                disabled={busy}
+                onClick={() => openApps(linked ? null : { slug, tag })}
+              >
+                {linked || !action
+                  ? "Manage installed apps"
+                  : "Set up update checks"}
+              </button>
+            )}
+        </details>
+        {!(installer && phase === "review") && (
+          <button disabled={busy} onClick={finish}>
+            Done
           </button>
         )}
-        {openApps && !terminal && (phase === "added" || phase === "opened") && (
-          <button
-            disabled={busy}
-            onClick={() => openApps(linked ? null : { slug, tag })}
-          >
-            {linked || !action
-              ? "Manage installed apps"
-              : "Set up update checks"}
-          </button>
-        )}
-      </details>
+      </div>
     </div>
   );
 }

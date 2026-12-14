@@ -1,3 +1,4 @@
+import Storage from "./Storage.jsx";
 import GitHubAccount, { AccountAvatar } from "./GitHubAccount.jsx";
 import SetupReview from "./SetupReview.jsx";
 import {
@@ -5,6 +6,7 @@ import {
   DownloadStatus,
   DownloadDialog,
 } from "./Downloads.jsx";
+import QuickFind from "./QuickFind.jsx";
 import { useSavedApps } from "./useSavedApps.js";
 import EnvironmentSettings from "./EnvironmentSettings.jsx";
 import FirstRunProgress from "./FirstRunProgress.jsx";
@@ -843,6 +845,44 @@ function App() {
           </>
         )}
 
+        <QuickFind
+          apps={savedApps.rows}
+          projects={projects}
+          sessions={runs.items}
+          dark={dark}
+          disabled={busy || savedApps.editing || !!savedApps.opening}
+          choose={(p, session) =>
+            p.app
+              ? p.ready
+                ? launchSaved(p)
+                : manage(p, true)
+              : session
+                ? viewSession(session)
+                : open(p.path, true)
+          }
+          actions={{
+            "Import from GitHub": () => cloneDialog.current.showModal(),
+            "Open project folder": () => open(),
+            Settings: () => settings.current.showModal(),
+            ...Object.fromEntries(
+              [
+                ["Library", true],
+                ["Installed apps", "apps"],
+                ["Updates", "updates"],
+                ["GitHub account", "github"],
+                ["Help", "doctor"],
+              ].map(([label, page]) => [
+                label,
+                () => {
+                  see(false);
+                  alert("");
+                  filterApp("");
+                  show(page);
+                },
+              ]),
+            ),
+          }}
+        />
         <button
           className={library === true ? "active" : ""}
           onClick={() => {
@@ -1175,7 +1215,11 @@ function App() {
               : "Closing Hatch stops running projects. Choose Hide in tray to keep them running."}{" "}
             Installed apps stay open.
           </p>
-          <HatchUpdates notifyUpdate={notifyUpdate} />
+          <HatchUpdates
+            notifyUpdate={notifyUpdate}
+            blocked={busy || runs.items.some((x) => x.status === "Running")}
+          />
+          <Storage saved={savedApps} />
           <details>
             <summary>Open a folder by path</summary>{" "}
             <form
@@ -1224,6 +1268,14 @@ function App() {
         )}
         <header>
           <DownloadStatus />
+          {typeof updateAvailable === "string" && (
+            <button
+              className="downloadStatus"
+              onClick={() => settings.current.showModal()}
+            >
+              <RefreshCw /> Update ready
+            </button>
+          )}
           <button
             className="trayHide"
             title="Keep running in the system tray"

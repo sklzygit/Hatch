@@ -14,6 +14,11 @@ struct Session {
 }
 #[derive(Default)]
 pub struct Terminal(Mutex<Option<Session>>);
+impl Terminal {
+    pub fn busy(&self) -> bool {
+        self.0.lock().unwrap().is_some()
+    }
+}
 
 fn size(cols: u16, rows: u16) -> PtySize {
     PtySize {

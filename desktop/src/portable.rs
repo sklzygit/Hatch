@@ -43,7 +43,7 @@ pub fn verified(path: &Path, hash: [u8; 32]) -> Result<File, String> {
     Ok(file)
 }
 
-fn safe(name: &str) -> bool {
+pub(crate) fn safe(name: &str) -> bool {
     let stem = name
         .split('.')
         .next()
@@ -65,7 +65,7 @@ fn safe(name: &str) -> bool {
         })
 }
 
-fn directory(path: &Path) -> Result<(), String> {
+pub(crate) fn directory(path: &Path) -> Result<(), String> {
     match fs::create_dir(path) {
         Ok(()) => Ok(()),
         Err(e)
@@ -80,13 +80,13 @@ fn directory(path: &Path) -> Result<(), String> {
     }
 }
 
-pub fn extract(file: File, root: &Path) -> Result<(PathBuf, Vec<String>), String> {
+pub fn extract(file: File, root: &Path, name: &str) -> Result<(PathBuf, Vec<String>), String> {
     let mut zip = zip::ZipArchive::new(file).map_err(|_| INVALID)?;
     if zip.len() > 5000 {
         return Err(LIMIT.into());
     }
     let dir = tempfile::Builder::new()
-        .prefix("Hatch-App-")
+        .prefix(&format!("{name}-"))
         .tempdir_in(root)
         .map_err(|_| WRITE)?;
     let mut programs = Vec::new();
@@ -157,8 +157,12 @@ mod tests {
     #[test]
     fn extracted_files_retain_zone_and_folder_structure() {
         let d = tempfile::tempdir().unwrap();
-        let (folder, apps) =
-            extract(archive(&["demo/App.exe", "demo/config/file.txt"]), d.path()).unwrap();
+        let (folder, apps) = extract(
+            archive(&["demo/App.exe", "demo/config/file.txt"]),
+            d.path(),
+            "Demo",
+        )
+        .unwrap();
         assert_eq!(apps.len(), 1);
         assert_eq!(
             fs::read(folder.join("demo/config/file.txt")).unwrap(),
@@ -181,7 +185,7 @@ mod tests {
             "DEMO.exe",
         ] {
             assert!(
-                extract(archive(&["demo.exe", name]), d.path()).is_err(),
+                extract(archive(&["demo.exe", name]), d.path(), "Demo").is_err(),
                 "{name}"
             );
             assert_eq!(fs::read_dir(d.path()).unwrap().count(), 0);
@@ -194,7 +198,7 @@ mod tests {
 fn real_portable_archive() {
     let dir = tempfile::tempdir().unwrap();
     let archive = File::open(std::env::var_os("HATCH_TEST_PORTABLE_ZIP").unwrap()).unwrap();
-    let (folder, paths) = extract(archive, dir.path()).unwrap();
+    let (folder, paths) = extract(archive, dir.path(), "Notepad").unwrap();
     assert!(paths
         .iter()
         .any(|p| Path::new(p).ends_with("notepad++.exe")));

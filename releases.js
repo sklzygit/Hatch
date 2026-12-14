@@ -509,3 +509,13 @@ export function initialProgram(programs, slug, action) {
   if (programs.length !== 1) return "";
   return action === "portable" ? programs[0] : suggestedProgram(programs, slug) || "";
 }
+
+// Automatic discovery is stricter than the manual list. Never suggest an
+// existing installation, partial name or ambiguous result on window focus.
+export function newInstallation(before, after, slug) {
+  const matches = installedCandidates(before, after, slug);
+  const app = initialProgram(matches, slug, "setup");
+  if (!app || before.some((path) => path.toLowerCase() === app.toLowerCase()))
+    return "";
+  return app;
+}

@@ -66,6 +66,8 @@ Search by name, path or framework. Open a project to refresh the setup check. Pi
 
 Hatch stores paths, names, framework tags, pin status, issue counts and scan times in local app storage. Removing a project clears its saved entry and leaves the folder intact. Use **Undo** before leaving the library to restore the last removed entry.
 
+Open **Settings → Storage** to inspect large folders, copy older portable apps out of Downloads and review individual downloads for cleanup.
+
 ## Install missing runtimes
 
 For a missing runtime without a declared version constraint, select **Setup plan** and review the Windows Package Manager command. Hatch offers Node.js LTS, Python 3.13, Go and Rustup. Each install requires a separate confirmation. Restart Hatch after installation and scan again to check PATH.
@@ -116,10 +118,22 @@ Exit code 0 means all detected checks passed, 1 means there are setup steps and 
 
 ## Package for Windows x64
 
+Installed copies check GitHub at launch and every five minutes while open. They download stable updates automatically by default. Choose **Settings → Hatch updates → Restart to update** when ready. Portable copies use the portable ZIP. Versions through 0.6.0 require a one-time manual upgrade to a build with the updater.
+
+### Signing updates
+
+Run `./release.ps1` after packaging and staging the VS Code extension. It signs the final installer with the version from Cargo and verifies the signature against `desktop/update.pub`. Publish `Hatch-Setup-x64.exe.sig` beside the matching installer on the corresponding stable vX.Y.Z release. This signature is independent of Windows Authenticode.
+
+Use a protected signing environment. The release workflow expects the matching `TAURI_SIGNING_PRIVATE_KEY` secret and, when applicable, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Local Windows builds also support a current-user DPAPI-protected signing key under `%LOCALAPPDATA%\HatchSigning\updater.dpapi`. Keep a secure backup before distributing the first updater build. Never commit a private key. Forks should configure their own repository and key before distribution.
+
 Run `npm run package` on Windows after installing the build prerequisites. The packaging script remaps home and workspace paths in compiler output and writes SHA-256 checksums next to the executables.
 
 - The per-user desktop installer is in `target/release/bundle/nsis/`. It installs the graphical app and may download WebView2 during setup. Local builds are unsigned.
 - The standalone CLI is `target/release/hatchdesk.exe`. Use it directly or put it in a folder on PATH.
+
+Interactive setup uses a WPF window built with the Windows .NET Framework 4.x compiler. Tauri's NSIS installer handles file installation, shortcuts and removal. Command-line installations keep Tauri's standard behaviour. If the animated window cannot start, the standard wizard is available.
+
+After packaging, run `node desktop/setup/test/run.mjs` on Windows to check animation bounds, cancellation, installation and upgrade using a disposable fixture. Test the full installer in an isolated Windows session before publishing.
 
 Run `npm test` for library tests and `cargo test --workspace --locked` after `npm run build` for scanner and desktop tests.
 

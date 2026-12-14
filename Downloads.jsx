@@ -7,18 +7,34 @@ import DownloadedApp from "./DownloadedApp.jsx";
 export const Downloads = createContext(null);
 
 export function DownloadStatus() {
-  const { job, show } = useContext(Downloads);
+  const { job, show, inspection } = useContext(Downloads);
   if (!job) return null;
-  const Icon = job.path ? CircleCheck : job.error ? CircleAlert : Download;
-  return (
-    <button className="downloadStatus" onClick={show} title={job.slug}>
-      <Icon />
-      <span role="status" aria-live={job.path || job.error ? "polite" : "off"}>
-        {job.path
+  const Icon =
+    job.error || inspection === "blocked"
+      ? CircleAlert
+      : job.path && !inspection
+        ? CircleCheck
+        : Download;
+  const label =
+    inspection === "blocked"
+      ? "File check failed"
+      : inspection === "checking"
+        ? "Checking publisher…"
+        : job.path
           ? "Download ready"
           : job.error
             ? "Download stopped"
-            : progressLabel(job)}
+            : progressLabel(job);
+  return (
+    <button
+      className="downloadStatus"
+      onClick={show}
+      title={job.slug}
+      aria-label={label}
+    >
+      <Icon />
+      <span role="status" aria-live={job.path || job.error ? "polite" : "off"}>
+        {label}
       </span>
     </button>
   );
@@ -32,6 +48,7 @@ function progressLabel({ received, file }) {
 
 export function DownloadProvider({ children }) {
   const [job, setJob] = useState(null);
+  const [inspection, setInspection] = useState(null);
   const dialog = useRef(null);
 
   const active = useRef(null);
@@ -84,7 +101,17 @@ export function DownloadProvider({ children }) {
   }
   return (
     <Downloads.Provider
-      value={{ job, start, show, dialog, transfer, cancel, finish }}
+      value={{
+        job,
+        start,
+        show,
+        dialog,
+        transfer,
+        cancel,
+        finish,
+        inspection,
+        setInspection,
+      }}
     >
       {children}
     </Downloads.Provider>
@@ -96,7 +123,8 @@ export function DownloadDialog({
   openLibrary,
   checkRelease,
 }) {
-  const { job, dialog, transfer, cancel, finish } = useContext(Downloads);
+  const { job, dialog, transfer, cancel, finish, setInspection } =
+    useContext(Downloads);
   const recovery = job?.error ? downloadRecovery(job.error) : null;
   const [busy, setBusy] = useState(false);
   return (
@@ -115,6 +143,9 @@ export function DownloadDialog({
           </small>
           {job.path ? (
             <DownloadedApp
+              key={job.path}
+              finish={finish}
+              setInspection={setInspection}
               savedApps={savedApps}
               openLibrary={(path) => {
                 finish();
@@ -185,10 +216,10 @@ export function DownloadDialog({
               </div>
             </>
           )}
-          {(job.path || job.error) && (
+          {job.error && (
             <div className="choices">
               <button disabled={busy} onClick={finish}>
-                {job.path ? "Done" : "Close"}
+                Close
               </button>
             </div>
           )}

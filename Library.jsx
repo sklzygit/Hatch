@@ -1,3 +1,5 @@
+import Collections from "./Collections.jsx";
+import { readGroups, itemKey } from "./collections.js";
 import LibraryCard from "./LibraryCard.jsx";
 import LibraryApp from "./LibraryApp.jsx";
 import ProjectUpdates from "./ProjectUpdates.jsx";
@@ -41,9 +43,20 @@ export default function Library({
   const [view, setView] = useState(() =>
     localStorage.libraryView === "list" ? "list" : "grid",
   );
+  const [groups, update] = useState(() => readGroups()),
+    [current, selectGroup] = useState(null);
+  React.useEffect(() => {
+    const next = readGroups();
+    update(next);
+    selectGroup((old) => next.find((g) => g.name === old?.name) || null);
+  }, [saved.apps]);
   const tiles = React.useRef(null);
   React.useLayoutEffect(() => {
     if (!revealApp) return;
+    if (current) {
+      selectGroup(null);
+      return;
+    }
     if (query || filter !== "All") {
       search("");
       choose("All");
@@ -59,13 +72,19 @@ export default function Library({
       card.scrollIntoView({ block: "center" });
     }
     reveal(null);
-  }, [revealApp, query, filter, reveal]);
+  }, [revealApp, query, filter, reveal, current]);
   const all = [...projects, ...saved.rows];
-  const filtered = all.filter(
-    (p) =>
-      filter === "All" ||
-      (filter === "Favourites" ? p.pinned : filter === "Apps" ? p.app : !p.app),
-  );
+  const filtered = all
+    .filter((p) => !current || current.items.includes(itemKey(p)))
+    .filter(
+      (p) =>
+        filter === "All" ||
+        (filter === "Favourites"
+          ? p.pinned
+          : filter === "Apps"
+            ? p.app
+            : !p.app),
+    );
   const rows = libraryRows(filtered, sessions, query, sort);
   return (
     <div className="library">
@@ -141,9 +160,24 @@ export default function Library({
           >
             {label === "Favourites" && <Star />}
             {label}
-            {label === "All" && " " + all.length}
+            {label === "All" &&
+              " " +
+                (current
+                  ? all.filter((p) => current.items.includes(itemKey(p))).length
+                  : all.length)}
           </button>
         ))}
+        <Collections
+          all={all}
+          groups={groups}
+          update={update}
+          current={current}
+          choose={(g) => {
+            selectGroup(g);
+            choose("All");
+            search("");
+          }}
+        />
         <span style={{ flex: 1 }} />
         {["grid", "list"].map((v) => (
           <button
@@ -189,6 +223,7 @@ export default function Library({
           <button
             className="primary"
             onClick={() => {
+              selectGroup(null);
               choose("All");
               search("");
             }}

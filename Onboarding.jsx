@@ -27,18 +27,28 @@ export function Clone({
   repoPicker,
 }) {
   const [url, type] = useState(""),
-    [parent, choose] = useState(""),
+    [customFolder, choose] = useState(null),
     [cloning, wait] = useState(false),
     [error, fail] = useState(""),
     [lines, write] = useState([]);
   const [gitMissing, setGitMissing] = useState(false);
+  const [defaultFolder, setDefaultFolder] = useState("");
+  const parent = customFolder ?? defaultFolder;
+  React.useEffect(() => {
+    if (isTauri())
+      invoke("project_folder", { create: false })
+        .then((path) => {
+          if (typeof path === "string") setDefaultFolder(path);
+        })
+        .catch(() => {});
+  }, []);
   const [installingGit, setInstallingGit] = useState(false);
   React.useImperativeHandle(repoPicker, () => pickRepository);
   const [privateRepo, markPrivate] = useState(false);
   function pickRepository(repo) {
     resetPreview();
     dialog.current.showModal();
-    choose("");
+    choose(null);
     fail("");
     write([]);
     type("https://github.com/" + repo.slug);
@@ -50,12 +60,12 @@ export function Clone({
   function pause() {
     rememberSource(slug);
     type("");
-    choose("");
+    choose(null);
     dialog.current.close();
   }
   function resume() {
     type("https://github.com/" + draft);
-    choose("");
+    choose(null);
     fail("");
     loadInfo(draft, true);
   }
@@ -220,7 +230,7 @@ export function Clone({
       }
       resetPreview();
       type(pending);
-      choose("");
+      choose(null);
       preview(null);
       fail("");
       write([]);
@@ -285,16 +295,26 @@ export function Clone({
         return;
       }
       const output = new Channel();
+      const destination = parent.trim().replaceAll("/", "\\");
+      if (destination === defaultFolder) {
+        const created = await invoke("project_folder", { create: true });
+        if (created !== destination) {
+          setDefaultFolder(created);
+          throw new Error(
+            "Your Documents folder changed. Check the location and try again.",
+          );
+        }
+      }
       output.onmessage = (message) =>
         append(message.split("\r").filter(Boolean).pop() || "");
       path = privateRepo
         ? await invoke("clone_private", {
             slug,
-            parent: parent.trim().replaceAll("/", "\\"),
+            parent: destination,
           })
         : await invoke("clone_github", {
             url: url.trim(),
-            parent: parent.trim().replaceAll("/", "\\"),
+            parent: destination,
             output,
           });
       if (draft === slug) rememberSource("");
@@ -322,9 +342,9 @@ export function Clone({
         if (busy) event.preventDefault();
       }}
       onClose={() => {
+        choose(null);
         if (privateRepo) {
           type("");
-          choose("");
           markPrivate(false);
         }
         resetPreview();
@@ -550,6 +570,17 @@ export function Clone({
           </button>
         </div>
 
+        {customFolder !== null && defaultFolder && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              choose(null);
+              fail("");
+            }}
+          >
+            Use default folder
+          </button>
+        )}
         {name && parent.trim().replaceAll("/", "\\") && (
           <div className="target">
             New folder{" "}

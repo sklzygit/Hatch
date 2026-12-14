@@ -17,7 +17,7 @@ $files = [ordered]@{
     'hatchdesk.exe' = 'target/release/hatchdesk.exe'
 }
 $outputDir = if ($Candidate) { "target/candidate-$version" } else { 'target/publish' }
-$allowed = @('Hatch-Setup-x64.exe','hatchdesk.exe','Hatch-Portable-x64.zip','Hatch-Chromium.zip','Hatch-VSCode.vsix','SHA256SUMS.txt')
+$allowed = @('Hatch-Setup-x64.exe','Hatch-Setup-x64.exe.sig','hatchdesk.exe','Hatch-Portable-x64.zip','Hatch-Chromium.zip','Hatch-VSCode.vsix','SHA256SUMS.txt')
 if ((Test-Path -LiteralPath $outputDir) -and (Get-ChildItem -LiteralPath $outputDir -Force | Where-Object { $_.Name -notin $allowed -or $_.PSIsContainer })) {
     throw 'The output folder contains unrelated files. Use a clean output folder.'
 }
@@ -40,7 +40,8 @@ Add-Content -Encoding ascii -Path $outputDir/SHA256SUMS.txt -Value "$hash  $zip"
 
 Compress-Archive -Path 'extension/*' -DestinationPath "$outputDir/Hatch-Chromium.zip" -Force
 Copy-Item -LiteralPath 'target/Hatch-VSCode.vsix' -Destination "$outputDir/Hatch-VSCode.vsix"
-foreach ($asset in 'Hatch-Chromium.zip','Hatch-VSCode.vsix') {
+& ./sign-update.ps1 -Installer "$outputDir/Hatch-Setup-x64.exe" -Version $version
+foreach ($asset in 'Hatch-Chromium.zip','Hatch-VSCode.vsix','Hatch-Setup-x64.exe.sig') {
     $hash = (Get-FileHash -LiteralPath "$outputDir/$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
     Add-Content -Encoding ascii -Path $outputDir/SHA256SUMS.txt -Value "$hash  $asset"
 }

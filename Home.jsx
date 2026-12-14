@@ -4,6 +4,7 @@ import { GitBranch, FolderOpen, ArrowRight, Bell } from "lucide-react";
 import mascot from "./brand/symbol.svg";
 import { repoSlug, suggestedProject, hatchVersion } from "./diagnostics.js";
 import { newerRelease } from "./projects.js";
+import { watchReleases, retryAt } from "./updateSchedule.js";
 
 export function Welcome({
   check,
@@ -102,26 +103,57 @@ export function Welcome({
   );
 }
 
-export function Updates({ notifyUpdate }) {
-  const [auto, toggle] = useState(localStorage.checkUpdates === "yes");
+export function Updates({ notifyUpdate, blocked }) {
+  const [auto, toggle] = useState(
+    localStorage.checkUpdates !== "no" && isTauri(),
+  );
   const [message, say] = useState(""),
     [latest, set] = useState(localStorage.lastUpdateTag || "");
   const [busy, wait] = useState(false);
+  const [ready, setReady] = useState("");
+  const [portable, setPortable] = useState(false);
+  const active = React.useRef(false);
+  const retry = React.useRef(0);
+  const staged = React.useRef("");
+  async function restart() {
+    if (blocked || busy || active.current) return;
+    active.current = true;
+    wait(true);
+    say("Restarting Hatch…");
+    try {
+      await invoke("install_hatch_update", { version: ready });
+    } catch (e) {
+      say(String(e));
+    } finally {
+      active.current = false;
+      wait(false);
+    }
+  }
   const available = newerRelease(hatchVersion, latest);
   useEffect(() => {
-    notifyUpdate?.(available);
-  }, [available, notifyUpdate]);
-  async function check() {
+    notifyUpdate?.(ready || available);
+  }, [available, ready, notifyUpdate]);
+  async function check(automatic = false) {
+    if (active.current) return;
+    if (Date.now() < retry.current) {
+      if (!automatic) say("GitHub is busy. Try again later.");
+      return;
+    }
+    active.current = true;
+    if (!staged.current) say("Checking for updates…");
     wait(true);
     try {
       const r = await fetch(
         "https://api.github.com/repos/sklzygit/Hatch/releases/latest",
         {
           credentials: "omit",
+          cache: "no-cache",
           referrerPolicy: "no-referrer",
           signal: AbortSignal.timeout(9000),
         },
       );
+      if (r.status === 429 || r.status === 403)
+        retry.current = retryAt(r.headers);
       if (!r.ok) throw Error();
       const data = await r.json();
       if (
@@ -130,26 +162,47 @@ export function Updates({ notifyUpdate }) {
         !/^v?\d+\.\d+\.\d+$/.test(data.tag_name)
       )
         throw Error();
+      if (automatic && localStorage.checkUpdates === "no") return;
+      const version = data.tag_name.replace(/^v/, "");
+      if (staged.current === version) return;
+      if (staged.current) {
+        staged.current = "";
+        setReady("");
+      }
       localStorage.lastUpdateTag = data.tag_name;
-      localStorage.lastUpdateCheck = String(Date.now());
+
       set(data.tag_name);
+      if (isTauri() && newerRelease(hatchVersion, data.tag_name)) {
+        say("Downloading and verifying Hatch " + version + "…");
+        try {
+          if (await invoke("prepare_hatch_update", { version })) {
+            staged.current = version;
+            setReady(version);
+            say("Update verified. Restart when you’re ready.");
+          } else {
+            setPortable(true);
+            say("Use the portable ZIP to update this copy.");
+          }
+        } catch (e) {
+          say(String(e));
+        }
+        return;
+      }
       say(
         newerRelease(hatchVersion, data.tag_name)
           ? "A new version is available."
           : "Hatch is up to date.",
       );
     } catch {
-      say("Could not reach GitHub or verify the release. Try again later.");
+      if (!staged.current)
+        say("Could not reach GitHub or verify the release. Try again later.");
     } finally {
+      active.current = false;
       wait(false);
     }
   }
   useEffect(() => {
-    if (
-      auto &&
-      Date.now() - Number(localStorage.lastUpdateCheck || 0) > 86400000
-    )
-      check();
+    if (auto) return watchReleases(() => check(true));
   }, [auto]);
   return (
     <details className="updates" open={available || undefined}>
@@ -157,7 +210,10 @@ export function Updates({ notifyUpdate }) {
         <Bell />
         {available ? "Hatch " + latest + " available" : "Hatch updates"}
       </summary>
-      <p>Hatch checks GitHub for new versions. You choose when to download.</p>
+      <p>
+        Installed copies download verified updates from GitHub. You choose when
+        to restart.
+      </p>
       <label className="rememberLaunch">
         <input
           type="checkbox"
@@ -167,13 +223,23 @@ export function Updates({ notifyUpdate }) {
             localStorage.checkUpdates = e.target.checked ? "yes" : "no";
           }}
         />
-        Check once a day when Hatch opens
+        Automatically check for and download updates
       </label>
       <div className="actions">
-        <button disabled={busy} onClick={check}>
-          {busy ? "Checking..." : "Check now"}
-        </button>
-        {available && (
+        {ready ? (
+          <button
+            className="primary"
+            disabled={busy || blocked}
+            onClick={restart}
+          >
+            Restart to update
+          </button>
+        ) : (
+          <button disabled={busy} onClick={() => check()}>
+            {busy ? "Checking..." : "Check now"}
+          </button>
+        )}
+        {available && (portable || !isTauri()) && (
           <button
             onClick={() =>
               isTauri()
@@ -191,7 +257,13 @@ export function Updates({ notifyUpdate }) {
           </button>
         )}
       </div>
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status">
+          {ready && blocked
+            ? "Finish active tasks and stop running projects before updating."
+            : message}
+        </p>
+      )}
     </details>
   );
 }

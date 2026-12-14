@@ -41,7 +41,7 @@ pub fn show_download(state: State<Downloads>) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-fn allowed(url: &Url) -> bool {
+pub(crate) fn allowed(url: &Url) -> bool {
     url.scheme() == "https"
         && url.port().is_none()
         && matches!(
@@ -52,6 +52,12 @@ fn allowed(url: &Url) -> bool {
                     | "objects.githubusercontent.com"
             )
         )
+}
+
+impl Downloads {
+    pub fn busy(&self) -> bool {
+        self.active.lock().unwrap().is_some()
+    }
 }
 
 fn checksum(digest: Option<&str>) -> Result<Option<String>, String> {
@@ -301,12 +307,16 @@ pub async fn download_publisher(
 
 #[tauri::command]
 pub async fn prepare_download(
+    app: tauri::AppHandle,
+    slug: String,
     state: State<'_, Downloads>,
     library: State<'_, crate::apps::Library>,
     path: String,
     action: String,
 ) -> Result<serde_json::Value, String> {
     let (saved, hash) = latest(&state, &path)?;
+    let copied = matches!(action.as_str(), "extract" | "portable");
+    let original = saved.clone();
     let (folder, programs) = tauri::async_runtime::spawn_blocking(move || {
         let file = crate::portable::verified(&saved, hash)?;
         let ext = saved
@@ -318,18 +328,27 @@ pub async fn prepare_download(
             crate::publisher::check(&saved, &file)?;
         }
         let root = saved.parent().ok_or("Download folder unavailable.")?;
+        let url = format!("https://github.com/{slug}");
+        let (_, name) = crate::github::repository(&url)?;
         match (action.as_str(), ext.as_str()) {
-            ("extract", "zip") => crate::portable::extract(file, root),
+            ("extract", "zip") => {
+                crate::portable::extract(file, &crate::storage::apps(&app)?, name)
+            }
             ("setup", "exe" | "msi") => {
                 crate::apps::shell_open(&path)?;
                 Ok((root.to_owned(), vec![]))
             }
-            ("portable", "exe") => Ok((root.to_owned(), vec![path])),
+            ("portable", "exe") => {
+                crate::storage::copy_program(file, &saved, &crate::storage::apps(&app)?, name, hash)
+            }
             _ => Err("Unsupported download action.".into()),
         }
     })
     .await
     .map_err(|_| "Unable to prepare this download.")??;
     library.allow_downloads(&programs);
+    if copied {
+        crate::storage::record_copy(&original, &folder, hash);
+    }
     Ok(serde_json::json!({"folder":folder,"programs":programs}))
 }

@@ -218,7 +218,7 @@ export function runningSession(project, sessions) {
 }
 
 export function appRows(apps, preferences) {
-  return apps.map(({ path, product, icon, version, ready }) => {
+  return apps.map(({ path, product, icon, version, ready, inHatchFolder }) => {
     const pref = preferences[path.toLowerCase()];
     return {
       path,
@@ -232,7 +232,7 @@ export function appRows(apps, preferences) {
       version,
       ready,
       app: true,
-      kind: "Windows app",
+      kind: inHatchFolder ? "Portable app" : "Windows app",
       tags: [],
       pinned: !!pref?.starred,
       lastLaunch: pref?.lastLaunch,

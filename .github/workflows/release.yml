@@ -18,9 +18,13 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo test --workspace --locked
       - run: npm run package
+      - run: node desktop/setup/test/run.mjs
       - run: npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out ../target/Hatch-VSCode.vsix
         working-directory: vscode
       - run: ./release.ps1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: hatch-windows
@@ -44,4 +48,4 @@ jobs:
         run: |
           cd release
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hatch $GITHUB_REF_NAME" --generate-notes --notes "Windows x64. The installer and CLI are unsigned. Verify downloads using SHA256SUMS.txt." Hatch-Setup-x64.exe Hatch-Portable-x64.zip hatchdesk.exe Hatch-Chromium.zip Hatch-VSCode.vsix SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hatch $GITHUB_REF_NAME" --generate-notes --notes "Windows x64. The installer and CLI lack Windows publisher signatures. Verify downloads using SHA256SUMS.txt." Hatch-Setup-x64.exe Hatch-Setup-x64.exe.sig Hatch-Portable-x64.zip hatchdesk.exe Hatch-Chromium.zip Hatch-VSCode.vsix SHA256SUMS.txt

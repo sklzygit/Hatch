@@ -1,0 +1,113 @@
+aside .quickTrigger {
+  white-space: nowrap;
+}
+@media (max-width: 960px) {
+  aside .quickTrigger b {
+    display: none;
+  }
+}
+.libraryFilters select {
+  max-width: 155px;
+  min-width: 0;
+  width: auto;
+  padding: 6px;
+  border: 1px solid #8885;
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+}
+.libraryFilters dialog {
+  text-align: left;
+}
+.libraryFilters dialog > input,
+.quickFind > input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #8886;
+  padding: 12px;
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  font: inherit;
+  margin-bottom: 8px;
+}
+.pickList {
+  max-height: 42vh;
+  overflow: auto;
+  margin: 8px 0 14px;
+}
+.pickList > label,
+.pickList > button,
+.pickList > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 15px;
+  cursor: pointer;
+  color: inherit;
+  line-height: 1.4;
+}
+.pickList > div {
+  display: block;
+  cursor: default;
+}
+.pickList span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pickList small,
+.quickFind > small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.74;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.pickList input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #ff7943;
+  flex: none;
+}
+.quickFind.night {
+  background: #242423;
+  color: #f9f6ef;
+}
+.quickFind:not(.night) {
+  color: #222;
+}
+.quickFind .pickList button {
+  width: 100%;
+  text-align: left;
+  border-radius: 9px;
+  justify-content: flex-start;
+}
+.pickList > button.highlight,
+.pickList label:hover {
+  background: #ff794322;
+}
+.pickList > button:hover {
+  background: #8883;
+}
+.pickList svg {
+  width: 19px;
+  flex: none;
+  color: #ee6b30;
+}
+.libraryFilters .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.libraryFilters dialog button.primary {
+  color: #201710;
+}
+.libraryFilters select option {
+  color: CanvasText;
+  background: Canvas;
+}

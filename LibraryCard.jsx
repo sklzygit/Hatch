@@ -42,7 +42,7 @@ export default function LibraryCard({
     : p.app || p.kind === "Desktop app"
       ? AppWindow
       : FolderOpen;
-  const type = p.app ? "Windows app" : web ? "Web app" : p.kind || "Project";
+  const type = web ? "Web app" : p.kind || (p.app ? "Windows app" : "Project");
   const ready = ["Ready", "All checks passed"].includes(status);
   const hue = [260, 155, 215, 18, 190, 335][
     Array.from(p.name).reduce((v, c) => v + c.codePointAt(0), 0) % 6

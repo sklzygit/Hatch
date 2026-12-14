@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Install Hatch with an animated Windows setup and choose whether to add a desktop shortcut.
+- Installed copies check for future updates and verify the update signature before offering a restart. Install this version manually once if you use 0.6.0 or earlier.
+- Review installer publishers, retry cancelled setups and find newly installed apps.
+- Keep portable apps and projects in Documents/Hatch. Review storage, copy older shortcuts and clean up individual downloads.
+- Add multiple installed apps at once, organise your library into collections and press Ctrl+K to find apps, projects and actions.
+
 ## 0.6.0
 
 - Start from a GitHub link, a folder or a program already on your PC. Keep apps and projects together in Library, switch between grid and list, and undo shortcut removal.

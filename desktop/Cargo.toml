@@ -1,6 +1,6 @@
 [package]
 name="hatchdesk-desktop"
-version="0.6.0"
+version="0.7.0"
 edition="2021"
 license="MIT"
 repository="https://github.com/sklzygit/Hatch"
@@ -20,6 +20,7 @@ base64="0.22"
 toml="1.2.3"
 portable-pty = "0.9"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
 [build-dependencies]
 tauri-build= { version = "2", features = [] }
 

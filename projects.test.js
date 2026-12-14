@@ -1,7 +1,30 @@
+import {
+  moveMember,
+  groupNames,
+  readGroups,
+  writeGroups,
+  itemKey,
+} from "./collections.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadProjects, record } from "./projects.js";
 
+test("collection membership follows relocated shortcuts without moving projects", () => {
+  let value;
+  const store = { getItem: () => value, setItem: (_, v) => (value = v) };
+  const p = { path: "C:/Demo.exe" },
+    a = { ...p, app: true };
+  writeGroups([{ name: "Home", items: [itemKey(a), itemKey(p)] }], store);
+  moveMember("C:/DEMO.exe", "C:/Other.exe", store);
+  assert.deepEqual(groupNames(p, readGroups(store)), ["Home"]);
+  assert.deepEqual(groupNames(a, readGroups(store)), []);
+  assert.deepEqual(
+    groupNames({ ...a, path: "C:/other.exe" }, readGroups(store)),
+    ["Home"],
+  );
+  value = '[{"name":1}]';
+  assert.deepEqual(readGroups(store), []);
+});
 test("imports old recent lists without losing trailing slash entries", () => {
   const entries = loadProjects({
     recent: JSON.stringify(["D:/one", "C:/two/"]),
@@ -32,7 +55,12 @@ test("corrupt storage leaves the library available", () => {
   );
 });
 
-import { hint, localServer, repoSlug, suggestedProject } from "./diagnostics.js";
+import {
+  hint,
+  localServer,
+  repoSlug,
+  suggestedProject,
+} from "./diagnostics.js";
 test("accept only a local URL and a valid port", () => {
   assert.deepEqual(localServer(["Local: http://localhost:5173/"]), {
     port: 5173,
@@ -1045,7 +1073,25 @@ test("installer detection only suggests plausible programs for review", () => {
   ]);
 });
 
-import { initialProgram, suggestedProgram } from "./releases.js";
+import {
+  initialProgram,
+  suggestedProgram,
+  newInstallation,
+} from "./releases.js";
+
+test("returning from setup suggests only one new exact match", () => {
+  const slug = "notepad-plus-plus/notepad-plus-plus";
+  const app = "C:\\Apps\\Notepad++.exe";
+  const other = "D:\\Notepad++.exe";
+  const helper = "D:\\Notepad++Helper.exe";
+  assert.equal(newInstallation([], [app, helper], slug), app);
+  assert.equal(newInstallation([app.toUpperCase()], [app], slug), "");
+  assert.equal(newInstallation([], [app, other], slug), "");
+  assert.equal(newInstallation([other], [app, other], slug), "");
+  assert.equal(newInstallation([], ["D:\\Notepad++Pro.exe"], slug), "");
+  assert.equal(newInstallation([], [helper], slug), "");
+  assert.equal(newInstallation([], [], slug), "");
+});
 test("Portable suggestions require a unique name match", () => {
   const app = "C:\\Apps\\notepad++.exe",
     slug = "notepad-plus-plus/notepad-plus-plus";
@@ -1223,11 +1269,25 @@ test("source previews distinguish setup from instructions and flag missing Git",
 
 test("suggest the project without importing a specific release or forwarding URL parameters", () => {
   const base = "https://github.com/owner/project";
-  for (const suffix of ["/releases/tag/v1", "/blob/main/README.md", "/issues/42", "/tree/dev", "#readme", "?tab=readme"]) {
+  for (const suffix of [
+    "/releases/tag/v1",
+    "/blob/main/README.md",
+    "/issues/42",
+    "/tree/dev",
+    "#readme",
+    "?tab=readme",
+  ]) {
     assert.equal(suggestedProject(base + suffix), "owner/project");
     assert.equal(repoSlug(base + suffix), null);
   }
-  for (const url of [base, base + "/random", base + "/releasesFake", "https://github.com.example/a/b/issues", "https://github.com/a/../blob/main", "https://user@github.com/a/b/tree/main"]) {
+  for (const url of [
+    base,
+    base + "/random",
+    base + "/releasesFake",
+    "https://github.com.example/a/b/issues",
+    "https://github.com/a/../blob/main",
+    "https://user@github.com/a/b/tree/main",
+  ]) {
     assert.equal(suggestedProject(url), null);
   }
 });
@@ -1236,44 +1296,82 @@ test("Only preselect a single matching app or the reviewed portable executable",
   const slug = "owner/Editor";
   assert.equal(initialProgram([], slug, "extract"), "");
   assert.equal(initialProgram(["Editor.exe"], slug, "extract"), "Editor.exe");
-  assert.equal(initialProgram(["Editor.exe", "helper.exe"], slug, "extract"), "");
+  assert.equal(
+    initialProgram(["Editor.exe", "helper.exe"], slug, "extract"),
+    "",
+  );
   assert.equal(initialProgram(["EditorInstaller.exe"], slug, "setup"), "");
   assert.equal(initialProgram(["Other.exe"], slug, "extract"), "");
-  assert.equal(initialProgram(["Editor-x64.exe"], slug, "portable"), "Editor-x64.exe");
+  assert.equal(
+    initialProgram(["Editor-x64.exe"], slug, "portable"),
+    "Editor-x64.exe",
+  );
 });
 
 import { setupOutcome } from "./projects.js";
 test("Setup describes the preferred launch and avoids guessing from tags", () => {
-  const report = { scripts: [{name:"dev",body:"vite"}, {name:"Desktop",body:"tauri dev"}] };
+  const report = {
+    scripts: [
+      { name: "dev", body: "vite" },
+      { name: "Desktop", body: "tauri dev" },
+    ],
+  };
   assert.match(setupOutcome(report), /separate window/);
   assert.match(setupOutcome(report, "dev"), /Open in browser/);
   assert.match(setupOutcome(report, "removed"), /Desktop app/);
-  assert.match(setupOutcome({scripts:[{name:"main.py",body:"python main.py"}]}), /may not open/);
-  assert.match(setupOutcome({scripts:[{name:"manage.py",body:"python -u manage.py runserver 8000"}]}), /Website/);
-  assert.equal(setupOutcome({tags:["React"],scripts:[]}), null);
+  assert.match(
+    setupOutcome({ scripts: [{ name: "main.py", body: "python main.py" }] }),
+    /may not open/,
+  );
+  assert.match(
+    setupOutcome({
+      scripts: [
+        { name: "manage.py", body: "python -u manage.py runserver 8000" },
+      ],
+    }),
+    /Website/,
+  );
+  assert.equal(setupOutcome({ tags: ["React"], scripts: [] }), null);
 });
 
 import { downloadRecovery } from "./diagnostics.js";
 test("Download recovery checks changed files again instead of retrying stale metadata", () => {
-  for (const reason of ["GitHub checksum mismatch.", "File exceeds the size GitHub reported.", "The release file is unavailable or changed.", "Unsupported GitHub checksum.", "Choose a file up to 4 GiB"]) {
+  for (const reason of [
+    "GitHub checksum mismatch.",
+    "File exceeds the size GitHub reported.",
+    "The release file is unavailable or changed.",
+    "Unsupported GitHub checksum.",
+    "Choose a file up to 4 GiB",
+  ]) {
     assert.equal(downloadRecovery(reason).action, "review");
   }
-  for (const reason of ["Download interrupted.", "Download cancelled.", "Could not reach GitHub."]) {
+  for (const reason of [
+    "Download interrupted.",
+    "Download cancelled.",
+    "Could not reach GitHub.",
+  ]) {
     assert.equal(downloadRecovery(reason).action, "retry");
   }
-  const disk = downloadRecovery("Could not save in Downloads. private/path (os error 112)");
+  const disk = downloadRecovery(
+    "Could not save in Downloads. private/path (os error 112)",
+  );
   assert.match(disk.title, /space/);
   assert.doesNotMatch(JSON.stringify(disk), /private/);
 });
 test("A missing or occupied destination calls for another folder", () => {
-  for (const message of ["Destination exists. Choose another parent or open the existing project.", "Choose an existing parent folder."]) {
+  for (const message of [
+    "Destination exists. Choose another parent or open the existing project.",
+    "Choose an existing parent folder.",
+  ]) {
     assert.equal(hint([message]).recovery, "folder");
     assert.equal(hint(["Error: " + message]).recovery, "folder");
   }
 });
 
 test("Unavailable WinGet points to App Installer without a command", () => {
-  const issue = hint(["WinGet is unavailable. Install Microsoft App Installer or set up the runtime manually."]);
+  const issue = hint([
+    "WinGet is unavailable. Install Microsoft App Installer or set up the runtime manually.",
+  ]);
   assert.match(issue.message, /Microsoft Store/);
   assert.equal(issue.recovery, "rescan");
 });
@@ -1284,8 +1382,53 @@ test("Updates groups projects and apps by the next user action", () => {
     assert.equal(updateGroup(state), "Updates available");
   for (const state of ["current", "updated", "Up to date"])
     assert.equal(updateGroup(state), "Up to date");
-  for (const state of ["paused", "failed", "missing", "setup", "diverged", "Compare manually", undefined])
+  for (const state of [
+    "paused",
+    "failed",
+    "missing",
+    "setup",
+    "diverged",
+    "Compare manually",
+    undefined,
+  ])
     assert.equal(updateGroup(state), "Needs attention");
   assert.equal(updateGroup("unlinked"), "Set up checks");
   assert.equal(updateGroup("unchecked"), "Not checked yet");
+});
+import { watchReleases, retryAt } from "./updateSchedule.js";
+
+test("Hatch checks at startup, on reconnect and every five minutes, then stops on opt-out", () => {
+  const events = new EventTarget();
+  let tick,
+    cancelled = false,
+    calls = 0;
+  events.setInterval = (callback, interval) => {
+    assert.equal(interval, 300000);
+    tick = callback;
+    return 42;
+  };
+  events.clearInterval = (id) => {
+    cancelled = id === 42;
+  };
+  const stop = watchReleases(() => calls++, events);
+  events.dispatchEvent(new Event("focus"));
+  assert.equal(calls, 1);
+  tick();
+  events.dispatchEvent(new Event("online"));
+  assert.equal(calls, 3);
+  stop();
+  events.dispatchEvent(new Event("online"));
+  assert.equal(calls, 3);
+  assert(cancelled);
+});
+
+test("Hatch respects GitHub retry and reset times", () => {
+  assert.equal(retryAt(new Headers({ "retry-after": "100" }), 1), 100001);
+  assert.equal(
+    retryAt(
+      new Headers({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "600" }),
+      1,
+    ),
+    600000,
+  );
 });

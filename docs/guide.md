@@ -175,7 +175,7 @@ When reviewing a command, opt into **one-click starts** to enable **Open** in Li
 
 ### Update Hatch itself
 
-Expand **Hatch updates** in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.
+Expand **Hatch updates** in Settings to check GitHub for stable Hatch releases. Installed copies check on launch, every five minutes while open, on reconnection and when you return after two minutes since the last check. Hatch downloads signed updates in the background. Select **Update ready** to open Settings. Stop running projects, close project terminals and choose **Restart to update** when ready. Turn off automatic downloads here or use **Check now**. Portable copies need a new portable ZIP.
 
 ## Project tools
 
@@ -236,11 +236,31 @@ For help, [open an issue](https://github.com/sklzygit/Hatch/issues/new/choose) w
 1. Paste a public link into **Import from GitHub** and select **Check for downloads**.
 2. Check the publisher and project instructions before choosing a Windows file. A filename alone cannot establish compatibility.
 3. Select **Download installer** or **Download file**. You can continue in the background while Hatch stays open.
-4. For an installer, choose **Review installer**. Check the publisher before opening it. Finish setup in Windows and return to Hatch to find the installed app.
-5. For a portable ZIP, review and extract it. Keep the extracted folder in place.
-6. Confirm the program and select **Add to Library**. Use **Show in Library** to find it again.
+4. Follow the steps for your download below.
 
-> **Check the result** — Look for a new Hatch folder under Downloads. You decide whether to run the file.
+### Install a downloaded app
+
+1. Hatch checks the file automatically. Read the file name and publisher. Choose **Keep file only** to stop here. Choose **Open installer** only if you trust the source.
+2. Finish setup in Windows and return to Hatch. If the app doesn't appear, select **Find installed app** or **Browse for program**.
+3. Check the program and its location. Select **Add to Library**, then **Open** when you're ready.
+
+If you cancelled setup, choose **Review installer again**. Hatch checks the saved file again before you decide whether to reopen it. If you hid the download window, select **Download ready** to return.
+
+### Portable ZIP
+
+1. Review and extract the ZIP. Hatch saves the app under **Documents → Hatch → Apps**. Keep that folder in place.
+2. Confirm the program and select **Add to Library**. Use **Show in Library** to find it again.
+
+### Manage portable apps
+
+1. Open **Storage** in **Settings** to see how much space apps and projects use. Open a large folder to inspect its contents in File Explorer.
+2. If an older shortcut still runs from Downloads, choose **Copy to Hatch** and confirm. Hatch keeps the original files and points the shortcut at the new copy.
+3. Try opening the copy. If something is missing, choose **Use original again** before closing Hatch. This works for the most recent copy while the original is unchanged.
+4. Once the app works, choose **Review** for an eligible original download. Check the file before confirming. Windows uses the Recycle Bin when available. Cancel if Windows warns that removal would be permanent and you want to keep the file.
+
+Hatch never cleans up automatically. Removing a Library shortcut leaves the files in place.
+
+New repository imports default to **Documents → Hatch → Projects**. Use **Browse** to change the location for an import. If Windows syncs Documents with OneDrive, these folders may sync too. Choose a local folder for private projects you want to keep off cloud storage.
 
 ### Only see a source ZIP?
 
@@ -283,6 +303,20 @@ Review the file location and select **Save app**. Hatch remembers the path in ap
 Use **Refresh** after moving a program, then **Locate** to reconnect it. **Remove from Apps** forgets the shortcut and leaves the program and its files in place.
 
 </details>
+
+### Add several apps at once
+
+1. Choose **Installed apps** and then **Find installed apps**.
+2. Choose **Select multiple**. Select up to 100 apps. Your selection stays in place while you search.
+3. Choose **Review selected** and check the file locations. Choose **Add to library** to save shortcuts without launching anything.
+
+### Organise your library
+
+Choose **New collection** in Library. Give it a name and tick the apps and projects you want together. Choose **Save collection**, then use the collection menu to switch between groups. The pencil lets you rename a collection, change its contents or delete it. Deleting a collection keeps the items in Library.
+
+### Find an app or action
+
+Press **Ctrl+K** while Hatch is active or choose **Quick find**. Type an app, project, collection or action such as **Settings**. Use the arrow keys and press **Enter** to choose a result. Apps open directly. Projects open their details or show the active run. Press **Esc** to cancel.
 
 ## Check for app updates
 

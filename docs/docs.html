@@ -164,13 +164,29 @@
 <li>Paste a public link into <strong>Import from GitHub</strong> and select <strong>Check for downloads</strong>.</li>
 <li>Check the publisher and project instructions before choosing a Windows file. A filename alone cannot establish compatibility.</li>
 <li>Select <strong>Download installer</strong> or <strong>Download file</strong>. You can continue in the background while Hatch stays open.</li>
-<li>For an installer, choose <strong>Review installer</strong>. Check the publisher before opening it. Finish setup in Windows and return to Hatch to find the installed app.</li>
-<li>For a portable ZIP, review and extract it. Keep the extracted folder in place.</li>
+<li>Follow the steps for your download below.</li>
+</ol>
+<h3 id="get-a-windows-download--install-a-downloaded-app">Install a downloaded app</h3>
+<ol>
+<li>Hatch checks the file automatically. Read the file name and publisher. Choose <strong>Keep file only</strong> to stop here. Choose <strong>Open installer</strong> only if you trust the source.</li>
+<li>Finish setup in Windows and return to Hatch. If the app doesn&#39;t appear, select <strong>Find installed app</strong> or <strong>Browse for program</strong>.</li>
+<li>Check the program and its location. Select <strong>Add to Library</strong>, then <strong>Open</strong> when you&#39;re ready.</li>
+</ol>
+<p>If you cancelled setup, choose <strong>Review installer again</strong>. Hatch checks the saved file again before you decide whether to reopen it. If you hid the download window, select <strong>Download ready</strong> to return.</p>
+<h3 id="get-a-windows-download--portable-zip">Portable ZIP</h3>
+<ol>
+<li>Review and extract the ZIP. Hatch saves the app under <strong>Documents → Hatch → Apps</strong>. Keep that folder in place.</li>
 <li>Confirm the program and select <strong>Add to Library</strong>. Use <strong>Show in Library</strong> to find it again.</li>
 </ol>
-<blockquote>
-<p><strong>Check the result</strong> — Look for a new Hatch folder under Downloads. You decide whether to run the file.</p>
-</blockquote>
+<h3 id="get-a-windows-download--manage-portable-apps">Manage portable apps</h3>
+<ol>
+<li>Open <strong>Storage</strong> in <strong>Settings</strong> to see how much space apps and projects use. Open a large folder to inspect its contents in File Explorer.</li>
+<li>If an older shortcut still runs from Downloads, choose <strong>Copy to Hatch</strong> and confirm. Hatch keeps the original files and points the shortcut at the new copy.</li>
+<li>Try opening the copy. If something is missing, choose <strong>Use original again</strong> before closing Hatch. This works for the most recent copy while the original is unchanged.</li>
+<li>Once the app works, choose <strong>Review</strong> for an eligible original download. Check the file before confirming. Windows uses the Recycle Bin when available. Cancel if Windows warns that removal would be permanent and you want to keep the file.</li>
+</ol>
+<p>Hatch never cleans up automatically. Removing a Library shortcut leaves the files in place.</p>
+<p>New repository imports default to <strong>Documents → Hatch → Projects</strong>. Use <strong>Browse</strong> to change the location for an import. If Windows syncs Documents with OneDrive, these folders may sync too. Choose a local folder for private projects you want to keep off cloud storage.</p>
 <h3 id="get-a-windows-download--only-see-a-source-zip-">Only see a source ZIP?</h3>
 <p>A source ZIP contains project files. Read the instructions before trying to build it. <a href="#work-with-a-repository--if-only-source-code-is-available">Import from GitHub</a> scans the default branch, which can differ from the release.</p>
 <details>
@@ -193,7 +209,7 @@
 <h3 id="desktop-apps-and-websites--start-again-from-library">Start again from Library</h3>
 <p>When reviewing a command, opt into <strong>one-click starts</strong> to enable <strong>Open</strong> in Library. Hatch rescans the folder and checks a fingerprint of the displayed command before each quick start. This does not verify the contents of project files. Only opt in for trusted folders. Reviewing and starting again with the box unchecked clears the preference.</p>
 <h3 id="desktop-apps-and-websites--update-hatch-itself">Update Hatch itself</h3>
-<p>Expand <strong>Hatch updates</strong> in Settings to check GitHub for stable Hatch releases. Daily checks are optional and happen when Hatch opens. Downloads are manual.</p>
+<p>Expand <strong>Hatch updates</strong> in Settings to check GitHub for stable Hatch releases. Installed copies check on launch, every five minutes while open, on reconnection and when you return after two minutes since the last check. Hatch downloads signed updates in the background. Select <strong>Update ready</strong> to open Settings. Stop running projects, close project terminals and choose <strong>Restart to update</strong> when ready. Turn off automatic downloads here or use <strong>Check now</strong>. Portable copies need a new portable ZIP.</p>
 <div class="pager"><a href="#get-a-windows-download">← Get a Windows download</a><a href="#open-with-hatch">Next → Open with Hatch</a></div></section>
 <section id="open-with-hatch" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Open with Hatch</small><h1>Open with Hatch</h1></div><h3 id="open-with-hatch--open-a-project-link">Open a project link</h3>
 <ol>
@@ -230,6 +246,16 @@
 <p>Use <strong>Refresh</strong> after moving a program, then <strong>Locate</strong> to reconnect it. <strong>Remove from Apps</strong> forgets the shortcut and leaves the program and its files in place.</p>
 </details>
 
+<h3 id="save-a-windows-app--add-several-apps-at-once">Add several apps at once</h3>
+<ol>
+<li>Choose <strong>Installed apps</strong> and then <strong>Find installed apps</strong>.</li>
+<li>Choose <strong>Select multiple</strong>. Select up to 100 apps. Your selection stays in place while you search.</li>
+<li>Choose <strong>Review selected</strong> and check the file locations. Choose <strong>Add to library</strong> to save shortcuts without launching anything.</li>
+</ol>
+<h3 id="save-a-windows-app--organise-your-library">Organise your library</h3>
+<p>Choose <strong>New collection</strong> in Library. Give it a name and tick the apps and projects you want together. Choose <strong>Save collection</strong>, then use the collection menu to switch between groups. The pencil lets you rename a collection, change its contents or delete it. Deleting a collection keeps the items in Library.</p>
+<h3 id="save-a-windows-app--find-an-app-or-action">Find an app or action</h3>
+<p>Press <strong>Ctrl+K</strong> while Hatch is active or choose <strong>Quick find</strong>. Type an app, project, collection or action such as <strong>Settings</strong>. Use the arrow keys and press <strong>Enter</strong> to choose a result. Apps open directly. Projects open their details or show the active run. Press <strong>Esc</strong> to cancel.</p>
 <div class="pager"><a href="#open-with-hatch">← Open with Hatch</a><a href="#check-for-app-updates">Next → Check for app updates</a></div></section>
 <section id="check-for-app-updates" data-file="guide.md"><div class="intro"><small>Using Hatch &nbsp; / &nbsp; Check for app updates</small><h1>Check for app updates</h1></div><ol>
 <li>In <strong>Installed apps</strong>, select <strong>Link GitHub repo</strong> on a saved app.</li>

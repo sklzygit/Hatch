@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { bundleSetup } from "./desktop/setup/build.mjs";
 
 const env = { ...process.env };
 const flags =
@@ -37,6 +38,7 @@ const setup = readdirSync(dir).find(
   (n) => n === "Hatch_" + version + "_x64-setup.exe",
 );
 if (!setup) throw Error("Expected Windows x64 installer is missing");
+bundleSetup(dir + "/" + setup);
 for (const path of [
   "target/release/hatchdesk-desktop.exe",
   "target/release/hatchdesk.exe",

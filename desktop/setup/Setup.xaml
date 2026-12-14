@@ -1,0 +1,50 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ Title="Hatch Setup" Width="440" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+ WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+ FontFamily="Segoe UI" FontSize="15" Foreground="#fff9ef" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#eee9e4"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Padding" Value="14,9"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border Name="Panel" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="7">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Panel" Property="Opacity" Value=".82"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Panel" Property="Opacity" Value=".65"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Panel" Property="Opacity" Value=".35"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <Border CornerRadius="15" Background="#201f1e" BorderBrush="#65635e" BorderThickness="1">
+  <StackPanel Margin="10,7,10,16">
+   <DockPanel>
+    <Button Name="CloseButton" DockPanel.Dock="Right" Content="×" FontSize="21" Padding="12,3" AutomationProperties.Name="Close"/>
+    <TextBlock Name="DragArea" Padding="8,7" Background="Transparent" FontWeight="SemiBold" Text="Hatch Setup"/>
+   </DockPanel>
+   <ContentControl Name="Art" HorizontalAlignment="Center"/>
+   <StackPanel Margin="24,0">
+    <TextBlock Name="Heading" Text="Install Hatch" FontSize="32" FontWeight="Bold" TextAlignment="Center"/>
+    <TextBlock Name="Description" Text="Open GitHub projects on Windows." Foreground="#d0ccc7" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,24" AutomationProperties.LiveSetting="Polite"/>
+    <ProgressBar Name="Progress" Visibility="Collapsed" Background="#504e4b" Foreground="#ff743d" Height="10" BorderThickness="0" Margin="0,6,0,18" IsIndeterminate="True" AutomationProperties.Name="Installing Hatch"/>
+    <Button Name="Primary" Content="Install Hatch" Background="#ff753d" Foreground="#20160e" FontSize="18" FontWeight="Bold" Padding="10,12"/>
+    <Button Name="Secondary" Content="Installation options  ⌄" Margin="0,6,0,0"/>
+    <StackPanel Name="Options" Visibility="Collapsed">
+     <TextBlock Text="Install folder" Foreground="#ccc8c3" Margin="0,6,0,4"/>
+     <DockPanel>
+      <Button Name="Browse" DockPanel.Dock="Right" Content="Browse"/>
+      <TextBox Name="Folder" IsReadOnly="True" Background="#151514" Foreground="White" Padding="6" VerticalContentAlignment="Center" BorderBrush="#666" AutomationProperties.Name="Install folder"/>
+     </DockPanel>
+     <CheckBox Name="Shortcut" Foreground="#fff9ef" VerticalContentAlignment="Center" Margin="0,12,0,6" Content="Create a desktop shortcut" IsChecked="True"/>
+    </StackPanel>
+   </StackPanel>
+  </StackPanel>
+ </Border>
+</Window>

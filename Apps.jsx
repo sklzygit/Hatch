@@ -1,5 +1,6 @@
 import Uninstall from "./Uninstall.jsx";
 import AppUpdates from "./AppUpdates.jsx";
+import { moveMember } from "./collections.js";
 import { relocateSource } from "./appUpdates.js";
 import React, { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -66,7 +67,21 @@ export default function Apps({
       else if (discoverNow) find();
     });
   }, []);
+  const [batch, selectBatch] = useState(null);
+  const [checking, checkBatch] = useState(false);
+  function addBatch() {
+    run(async () => {
+      setApps(await invoke("add_apps", { paths: batch }));
+      saved.dismissRemoval();
+      say(batch.length + " apps added to your library.");
+      selectBatch(null);
+      checkBatch(false);
+      discover(null);
+      search("");
+    });
+  }
   function find() {
+    selectBatch(null);
     run(async () => {
       const paths = await invoke("find_apps");
       discover(paths);
@@ -87,13 +102,25 @@ export default function Apps({
     run(async () => {
       setApps(await invoke("edit_app", pending));
       saved.dismissRemoval();
-      relocateSource(pending.old, pending.new);
+      let failed = false;
+      try {
+        moveMember(pending.old, pending.new);
+      } catch {
+        failed = true;
+      }
+      try {
+        relocateSource(pending.old, pending.new);
+      } catch {
+        failed = true;
+      }
       if (pending.old)
         changePrefs(pending.new, prefs(pending.old), pending.old);
       say(
-        pending.new
-          ? name(pending.new) + " saved."
-          : "Removed from Apps. Your files are unchanged.",
+        failed
+          ? "Shortcut changed. Check your collections and update tracking."
+          : pending.new
+            ? name(pending.new) + " saved."
+            : "Removed from Apps. Your files are unchanged.",
       );
       review(null);
       discover(null);
@@ -154,7 +181,28 @@ export default function Apps({
         </article>
       )}
       {message && <article role="status">{message}</article>}
-      {pending ? (
+      {checking ? (
+        <div className="panel appReview">
+          <h2>Add {batch.length} to your library?</h2>
+          <p>Check the locations. Hatch will only save shortcuts.</p>
+          <div className="pickList">
+            {batch.map((path) => (
+              <div key={path}>
+                <strong>{name(path)}</strong>
+                <small>{path}</small>
+              </div>
+            ))}
+          </div>
+          <div className="actions">
+            <button className="primary" disabled={busy} onClick={addBatch}>
+              Add to library
+            </button>
+            <button disabled={busy} onClick={() => checkBatch(false)}>
+              Back to selection
+            </button>
+          </div>
+        </div>
+      ) : pending ? (
         <div className="panel appReview">
           <h2>
             {pending.new
@@ -192,6 +240,7 @@ export default function Apps({
               <button
                 disabled={busy}
                 onClick={() => {
+                  selectBatch(null);
                   discover(null);
                   search("");
                   say("");
@@ -205,7 +254,29 @@ export default function Apps({
                 Find installed apps
               </button>
             )}
-            <button disabled={busy} onClick={() => pick()}>
+            {browsing &&
+              (batch ? (
+                <>
+                  <button disabled={busy} onClick={() => selectBatch(null)}>
+                    Cancel selection
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={busy || !batch.length}
+                    onClick={() => checkBatch(true)}
+                  >
+                    Review selected ({batch.length})
+                  </button>
+                </>
+              ) : (
+                <button
+                  disabled={busy || !rows.length}
+                  onClick={() => selectBatch([])}
+                >
+                  Select multiple
+                </button>
+              ))}
+            <button disabled={busy || !!batch} onClick={() => pick()}>
               <FolderOpen />
               Choose an .exe
             </button>
@@ -348,7 +419,25 @@ export default function Apps({
                   />
                 )}
                 <div className="result">
-                  {browsing ? (
+                  {browsing && batch ? (
+                    <button
+                      aria-label={"Select " + name(path)}
+                      aria-pressed={batch.includes(path)}
+                      className={batch.includes(path) ? "primary" : ""}
+                      disabled={
+                        busy || (!batch.includes(path) && batch.length >= 100)
+                      }
+                      onClick={() =>
+                        selectBatch(
+                          batch.includes(path)
+                            ? batch.filter((x) => x !== path)
+                            : [...batch, path],
+                        )
+                      }
+                    >
+                      {batch.includes(path) ? "Selected" : "Select"}
+                    </button>
+                  ) : browsing ? (
                     <button
                       disabled={busy}
                       onClick={() => review({ old: null, new: path })}

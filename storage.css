@@ -1,0 +1,134 @@
+.storagePanel summary svg {
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.storageMeter {
+  padding: 16px;
+  margin: 14px 0 8px;
+  border: 1px solid #8884;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.storageMeter strong {
+  font-size: 22px;
+  display: block;
+  letter-spacing: -0.6px;
+  margin-bottom: 2px;
+}
+.usageTrack {
+  display: flex;
+  background: #8883;
+  overflow: hidden;
+  border-radius: 9px;
+  height: 10px;
+  margin: 16px 0;
+}
+.storageLegend,
+.storageItem,
+.storageFolders,
+.storageNotice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.storageLegend {
+  margin-top: 7px;
+}
+.storageLegend b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.storageLegend span {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+}
+.usageTrack span:first-child,
+.storageLegend:nth-of-type(2) span {
+  background: #fd783e;
+}
+.usageTrack span:nth-child(2),
+.storageLegend:nth-of-type(3) span {
+  background: #649ae9;
+}
+.usageTrack span:nth-child(3),
+.storageLegend:nth-of-type(4) span {
+  background: #969691;
+}
+.storageItem {
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid #8883;
+}
+.storageItem span,
+.storageReview code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.storageItem small {
+  display: block;
+  opacity: 0.76;
+  margin-top: 4px;
+}
+.storageItem button,
+.storageFolders button:not(.primary) {
+  background: #8882;
+  flex-shrink: 0;
+}
+.storageFolders {
+  flex-wrap: wrap;
+}
+.storageFolders button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.storagePanel button:hover {
+  background: #8884;
+}
+.storagePanel .primary:hover {
+  background: #ff956b;
+}
+.storagePanel .storageRemove {
+  background: #c73727;
+  color: white;
+}
+.storagePanel .storageRemove:hover {
+  background: #ab2e20;
+}
+.storagePanel h3 {
+  margin: 20px 0 6px;
+  font-size: 16px;
+}
+.storageReview code {
+  display: block;
+  padding: 10px;
+  white-space: normal;
+  user-select: text;
+}
+.storageNotice {
+  border-left: 3px solid #47bb8a;
+  padding: 8px 12px;
+}
+.storagePanel > button {
+  margin-top: 10px;
+}
+.largestFolders {
+  margin: 14px 0;
+}
+.largestFolders button {
+  text-align: left;
+  width: 100%;
+  padding: 10px 4px;
+}
+.largestFolders span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.largestFolders small {
+  display: block;
+  opacity: 0.7;
+}
+.largestFolders b {
+  margin-left: auto;
+  white-space: nowrap;
+}
