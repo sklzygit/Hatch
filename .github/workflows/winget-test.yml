@@ -36,8 +36,16 @@ jobs:
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           $job = Start-Process -FilePath winget.exe -ArgumentList "install --manifest $path --silent --accept-source-agreements --disable-interactivity" -NoNewWindow -PassThru
-          if (!$job.WaitForExit(60000)) {
+          if (!$job.WaitForExit(45000)) {
             Get-Process | Where-Object ProcessName -match 'Hatch|setup|winget|edgeupdate' | Select-Object ProcessName,MainWindowTitle | Format-List
+            Add-Type -AssemblyName UIAutomationClient
+            $root=[System.Windows.Automation.AutomationElement]::RootElement
+            $windows=$root.FindAll([System.Windows.Automation.TreeScope]::Children,[System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($w in $windows) {
+              if ($w.Current.ProcessId -eq $job.Id) {
+                $w.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Select-Object -First 15
+              }
+            }
             Write-Host "Registered: $(Test-Path $key)"
             Get-ChildItem "$env:LOCALAPPDATA/Hatch" -ErrorAction SilentlyContinue | Select-Object Name
             throw 'Installation did not finish within a minute'
