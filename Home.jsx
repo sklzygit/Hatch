@@ -103,7 +103,19 @@ export function Welcome({
   );
 }
 
-export function Updates({ notifyUpdate, blocked }) {
+export function Updates(props) {
+  if (import.meta.env.VITE_HATCH_STORE === "1") {
+    return (
+      <details className="updates">
+        <summary><Bell /> Hatch updates</summary>
+        <p>Microsoft Store manages this copy. Open the Store and check for updates in Library.</p>
+      </details>
+    );
+  }
+  return <GitHubUpdates {...props} />;
+}
+
+function GitHubUpdates({ notifyUpdate, blocked }) {
   const [auto, toggle] = useState(
     localStorage.checkUpdates !== "no" && isTauri(),
   );

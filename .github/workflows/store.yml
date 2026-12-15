@@ -1,0 +1,119 @@
+name: Microsoft Store
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      submit:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      submit:
+        type: boolean
+        description: Submit the latest stable release to Partner Center for certification
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: openhatch-store
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'sklzygit/Hatch' && (github.event_name != 'release' || !github.event.release.prerelease)
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      digest: ${{ steps.hash.outputs.digest }}
+    steps:
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.5
+      - run: msstore publish --help
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Match source to the latest stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -or $tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a stable vX.Y.Z release' }
+          if ($env:GITHUB_REF -eq 'refs/heads/main' -and $tag -eq 'v0.8.1') {
+            # The first Store workflow was added immediately after 0.8.1.
+            $files = git diff --name-only $tag HEAD
+            if ($LASTEXITCODE -or ($files | Where-Object { $_ -notmatch '^(docs/|store/|\.github/workflows/|README\.md$|Home\.jsx$|package(-store\.mjs|\.json)$|desktop/(Cargo\.toml|src/(links|self_update)\.rs)$)' })) {
+              throw 'Unexpected code changes since v0.8.1'
+            }
+          } elseif ($env:GITHUB_REF -ne "refs/tags/$tag") {
+            throw "Run on the latest release tag $tag"
+          }
+          $version = $tag.Substring(1)
+          if ((Get-Content desktop/Cargo.toml -Raw) -notmatch ('(?m)^version\s*=\s*"' + [regex]::Escape($version) + '"')) { throw 'Desktop version mismatch' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --locked -p hatchdesk-desktop --features store store_activation_only_previews_valid_repositories
+      - run: npm run package:store
+      - id: hash
+        shell: pwsh
+        run: |
+          $file = "target/store/OpenHatch_${{ steps.version.outputs.version }}.0_x64.msix"
+          "digest=$((Get-FileHash -LiteralPath $file).Hash)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenHatch-MSIX
+          path: target/store/OpenHatch_${{ steps.version.outputs.version }}.0_x64.msix
+          if-no-files-found: error
+          retention-days: 14
+  submit:
+    needs: package
+    if: github.event_name == 'release' || inputs.submit == true
+    environment: microsoft-store
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenHatch-MSIX
+          path: package
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.5
+      - name: Submit the verified MSIX to Microsoft
+        shell: pwsh
+        env:
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER: ${{ secrets.SELLER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ needs.package.outputs.version }}'
+          $file = "package/OpenHatch_$version.0_x64.msix"
+          if ((Get-FileHash -LiteralPath $file).Hash -ne '${{ needs.package.outputs.digest }}') { throw 'MSIX hash mismatch' }
+          $latest = gh release view --repo sklzygit/Hatch --json tagName --jq .tagName
+          if ($LASTEXITCODE -or $latest -ne "v$version") { throw 'A newer release exists' }
+          if (!$env:TENANT -or !$env:CLIENT -or !$env:SECRET -or !$env:SELLER) { throw 'Configure the four microsoft-store environment secrets' }
+          $tenant = [guid]::Parse($env:TENANT)
+          $client = [guid]::Parse($env:CLIENT)
+          $product = '9NH06C7Q6D8C'
+          $resource = 'https://manage.devcenter.microsoft.com'
+          $auth = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$tenant/oauth2/token" -Body @{
+            grant_type='client_credentials';client_id=$client.ToString();client_secret=$env:SECRET;resource=$resource
+          }
+          $app = Invoke-RestMethod -Uri "$resource/v1.0/my/applications/$product" -Headers @{Authorization="Bearer $($auth.access_token)"}
+          if ($app.id -ne $product -or !$app.lastPublishedApplicationSubmission.id) { throw 'Check the Partner Center account and product' }
+          if ($app.pendingApplicationSubmission.id) { throw 'Resolve the existing Partner Center submission before retrying' }
+          msstore reconfigure --tenantId $tenant --sellerId $env:SELLER --clientId $client --clientSecret $env:SECRET
+          if ($LASTEXITCODE) { throw 'Store sign-in failed' }
+          msstore publish $file --appId $product
+          if ($LASTEXITCODE) { throw 'Check the submission in Partner Center before retrying' }

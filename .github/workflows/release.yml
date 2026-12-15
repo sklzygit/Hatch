@@ -49,3 +49,8 @@ jobs:
           cd release
           sha256sum -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Hatch $GITHUB_REF_NAME" --generate-notes --notes "Windows x64. The installer and CLI lack Windows publisher signatures. Verify downloads using SHA256SUMS.txt." Hatch-Setup-x64.exe Hatch-Setup-x64.exe.sig Hatch-Portable-x64.zip hatchdesk.exe Hatch-Chromium.zip Hatch-VSCode.vsix SHA256SUMS.txt
+  store:
+    needs: publish
+    uses: ./.github/workflows/store.yml
+    with:
+      submit: true

@@ -9,7 +9,12 @@ const LABEL: &str = "URL:Hatch repository preview";
 pub struct Inbox(pub Mutex<Option<String>>);
 
 pub fn parse(args: &[String]) -> Option<String> {
-    let [_, flag, link] = args else { return None };
+    // MSIX protocol activation supplies the URI without the registry switch.
+    let (flag, link) = match args {
+        [_, uri] if cfg!(feature = "store") => ("--open-repo", uri),
+        [_, flag, uri] => (flag.as_str(), uri),
+        _ => return None,
+    };
     if flag == "--open-folder" {
         let bytes = link.as_bytes();
         return (bytes.len() >= 3
@@ -114,6 +119,9 @@ pub fn link_status(status: tauri::State<LinkStatus>) -> Result<(), String> {
 }
 
 pub fn ensure_links() -> Result<(), String> {
+    if cfg!(feature = "store") {
+        return Ok(()); // Registered declaratively by AppxManifest.xml.
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let path = exe
         .to_str()
@@ -123,6 +131,18 @@ pub fn ensure_links() -> Result<(), String> {
     }
     let command = format!(r#""{path}" --open-repo "%1""#);
     registration(&RegKey::predef(HKEY_CURRENT_USER), KEY, &command)
+}
+
+#[cfg(all(test, feature = "store"))]
+#[test]
+fn store_activation_only_previews_valid_repositories() {
+    let launch = |uri: &str| parse(&["Hatch.exe".into(), uri.into()]);
+    assert_eq!(
+        launch("hatchdesk://open/owner/app").as_deref(),
+        Some("https://github.com/owner/app")
+    );
+    assert!(launch("hatchdesk://open/owner/app?run=1").is_none());
+    assert!(launch("https://github.com/owner/app").is_none());
 }
 
 #[test]

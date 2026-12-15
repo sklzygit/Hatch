@@ -7,6 +7,7 @@
     "start": "npm run build && cargo run -p hatchdesk-desktop",
     "dev": "vite",
     "package": "npm run build && node package-windows.mjs",
+    "package:store": "node package-store.mjs",
     "test": "node --test installSource.test.js maintainers.test.js shelves.test.js downloadActivity.test.js publicRequests.test.js discoveryFilters.test.js githubSearch.test.js discover.test.js projects.test.js extension.test.js && node brand.mjs --check",
     "brand": "node brand.mjs",
     "adoption": "node adoption.mjs",

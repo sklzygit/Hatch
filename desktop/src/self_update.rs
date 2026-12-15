@@ -13,6 +13,9 @@ const UNVERIFIED: &str = "Hatch couldn’t verify this update. Nothing was insta
 const NEWER: &str = "Check again for a newer version of Hatch.";
 
 fn installed() -> bool {
+    if cfg!(feature = "store") {
+        return false;
+    }
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
