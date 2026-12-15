@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test Hatch install and removal on a clean runner
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
@@ -22,10 +22,10 @@ jobs:
           $release = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest
           $bundle = $release.assets | Where-Object name -eq 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
           if (!$bundle) {throw 'Missing official MSIX'}
-          Invoke-WebRequest $bundle.browser_download_url -OutFile latest.msixbundle
+          Invoke-WebRequest -UseBasicParsing $bundle.browser_download_url -OutFile latest.msixbundle
           if ("sha256:$(Get-FileHash latest.msixbundle | Select-Object -ExpandProperty Hash)" -ne $bundle.digest) {throw 'Package hash mismatch'}
           $deps = $release.assets | Where-Object name -eq 'DesktopAppInstaller_Dependencies.zip'
-          Invoke-WebRequest $deps.browser_download_url -OutFile deps.zip
+          Invoke-WebRequest -UseBasicParsing $deps.browser_download_url -OutFile deps.zip
           if ("sha256:$(Get-FileHash deps.zip | Select-Object -ExpandProperty Hash)" -ne $deps.digest) {throw 'Dependency checksum mismatch'}
           Expand-Archive deps.zip deps
           $packages = (Get-ChildItem deps/x64 -Recurse -File | Where-Object Extension -in '.appx','.msix').FullName
@@ -44,7 +44,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Local manifests unavailable' }
       - name: Install the release through WinGet
         timeout-minutes: 3
-        shell: pwsh
+        shell: powershell
         run: |
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
@@ -71,7 +71,7 @@ jobs:
           if (!(Test-Path $exe)) {throw 'App missing'}
       - name: Remove the package
         timeout-minutes: 2
-        shell: pwsh
+        shell: powershell
         run: |
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           $exe = Join-Path ((Get-ItemProperty $key).InstallLocation.Trim('"')) 'hatchdesk-desktop.exe'
