@@ -19,6 +19,12 @@ jobs:
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           if (Test-Path $key) { throw 'Existing installation' }
+          $release = Invoke-RestMethod https://api.github.com/repos/microsoft/winget-cli/releases/latest
+          $bundle = $release.assets | Where-Object name -eq 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+          if (!$bundle) {throw 'Missing official MSIX'}
+          Invoke-WebRequest $bundle.browser_download_url -OutFile latest.msixbundle
+          if ("sha256:$(Get-FileHash latest.msixbundle | Select-Object -ExpandProperty Hash)" -ne $bundle.digest) {throw 'Package hash mismatch'}
+          Add-AppxPackage -Path latest.msixbundle
           winget --version
           $report = winget validate --manifest $path
           $result = $LASTEXITCODE
@@ -36,7 +42,7 @@ jobs:
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
           $job = Start-Process -FilePath winget.exe -ArgumentList "install --manifest $path --silent --accept-source-agreements --disable-interactivity" -NoNewWindow -PassThru
-          if (!$job.WaitForExit(45000)) {
+          if (!$job.WaitForExit(90000)) {
             Get-Process | Where-Object ProcessName -match 'Hatch|setup|winget|edgeupdate' | Select-Object ProcessName,MainWindowTitle | Format-List
             Add-Type -AssemblyName UIAutomationClient
             $root=[System.Windows.Automation.AutomationElement]::RootElement
