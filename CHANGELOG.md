@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- Hatch looks for newly installed Windows apps when you return from setup, including programs in nested folders such as Flameshot's `bin` directory.
+- Choose an app folder to find the program without browsing for an executable. Review the matches before adding one to your Library.
+- Matching apps saved from Discover keep their GitHub repository for update checks. Existing library entries can suggest a repository when linking updates.
+
 ## 0.8.0
 
 - Copy your GitHub sign-in code and stay signed in with automatic session renewal.

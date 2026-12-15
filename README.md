@@ -6,7 +6,7 @@
 
 **Find, install and run GitHub projects on Windows.** Search for an app or paste a GitHub link. Hatch looks for a Windows download and walks you through setup when you need it.
 
-[![Download Hatch for Windows x64](https://img.shields.io/badge/Download_for_Windows-x64-ff7943?style=for-the-badge)](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe) [![Add to Chrome](https://img.shields.io/badge/Add_to_Chrome-Open_with_Hatch-ff7943?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo)
+[![Get OpenHatch from Microsoft Store](https://img.shields.io/badge/Microsoft_Store-OpenHatch-0078D4?style=for-the-badge)](https://apps.microsoft.com/detail/9NH06C7Q6D8C) [![Download Hatch for Windows x64](https://img.shields.io/badge/Download_for_Windows-x64-ff7943?style=for-the-badge)](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Setup-x64.exe) [![Add to Chrome](https://img.shields.io/badge/Add_to_Chrome-Open_with_Hatch-ff7943?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/open-with-hatch/ghikloknjefibamhccbdmccoodfemcbo)
 
 [Website](https://openhatch.app/) · [Quick start](https://openhatch.app/docs.html) · [Watch the demo](https://openhatch.app/#demo) · [Portable ZIP](https://github.com/sklzygit/Hatch/releases/latest/download/Hatch-Portable-x64.zip) · [All downloads and checksums](https://github.com/sklzygit/Hatch/releases/latest)
 
@@ -21,7 +21,13 @@
 | Download several apps | Add files to **Downloads**, change their order and review each one before opening it. |
 | Keep everything together | Add apps and projects to **Library**, organise collections and press **Ctrl+K** to find them. |
 
-**System requirements** · Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. Windows builds lack a publisher signature. [Learn how to verify a download](https://openhatch.app/docs.html#choose-a-download).
+Hatch is listed as [**OpenHatch** on the Microsoft Store](https://apps.microsoft.com/detail/9NH06C7Q6D8C). The Store handles updates for this edition. To install it with WinGet, run the following in Terminal.
+
+```powershell
+winget install --id 9NH06C7Q6D8C --source msstore
+```
+
+**System requirements** · Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. The installer and executables downloaded directly from GitHub lack a Windows publisher signature. [Learn how to verify a download](https://openhatch.app/docs.html#choose-a-download).
 
 <details>
 <summary>See the welcome screen</summary>

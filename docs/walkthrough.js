@@ -47,7 +47,7 @@ tabs.className = "methods";
 tabs.setAttribute("role", "group");
 tabs.setAttribute("aria-label", "Windows installation method");
 methods[0].before(tabs);
-const hashes = install.querySelectorAll("pre");
+const hashes = install.querySelectorAll("h3 ~ pre");
 function selectMethod(method) {
   methods.forEach((h, i) => {
     const selected = h === method;

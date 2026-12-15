@@ -4,7 +4,15 @@
 
 ## Choose a download
 
-Use the installer for most Windows x64 PCs. Choose portable to run Hatch from a folder.
+On Windows x64, open [OpenHatch in the Microsoft Store](https://apps.microsoft.com/detail/9NH06C7Q6D8C) and select **Install**. The Store manages updates for this edition.
+
+**WinGet** installs the same Store edition. Open Terminal and run this command.
+
+```powershell
+winget install --id 9NH06C7Q6D8C --source msstore
+```
+
+**Direct downloads from GitHub** · Choose the installer for setup or the portable ZIP to run Hatch from a folder.
 
 ### Windows installer
 
@@ -209,7 +217,9 @@ When reviewing a command, opt into **one-click starts** to enable **Open** in Li
 
 ### Update Hatch itself
 
-Expand **Hatch updates** in Settings to check GitHub for stable Hatch releases. Installed copies check on launch, every five minutes while open, on reconnection and when you return after two minutes since the last check. Hatch downloads signed updates in the background. Select **Update ready** to open Settings. Stop running projects, close project terminals and choose **Restart to update** when ready. Turn off automatic downloads here or use **Check now**. Portable copies need a new portable ZIP.
+For **OpenHatch** installed from Microsoft Store or WinGet, check for updates in the Microsoft Store Library.
+
+For GitHub downloads, expand **Hatch updates** in Settings to check GitHub for stable Hatch releases. Installed copies check on launch, every five minutes while open, on reconnection and when you return after two minutes since the last check. Hatch downloads signed updates in the background. Select **Update ready** to open Settings. Stop running projects, close project terminals and choose **Restart to update** when ready. Turn off automatic downloads here or use **Check now**. Portable copies need a new portable ZIP.
 
 ## Project tools
 
@@ -281,8 +291,8 @@ After quitting Hatch, choose **Downloads → Check latest** to review a project 
 ### Install a downloaded app
 
 1. Hatch checks the file automatically. Read the file name and publisher. Choose **Keep file only** to stop here. Choose **Open installer** only if you trust the source.
-2. Finish setup in Windows and return to Hatch. If the app doesn't appear, select **Find installed app** or **Browse for program**.
-3. Check the program and its location. Select **Add to Library**, then **Open** when you're ready.
+2. Finish setup in Windows and return to Hatch. Hatch looks for the app again. If it doesn't appear, select **Choose app folder** and pick the folder named after the app. Hatch checks inside it, including subfolders like `bin`.
+3. If several programs appear, choose the one you installed. Select **Add to Library**. Hatch links matching apps to their GitHub project so you can check for updates. Select **Open** when you're ready.
 
 If you cancelled setup, choose **Review installer again**. Hatch checks the saved file again before you decide whether to reopen it. If you hid the download window, select **Download ready** to return.
 
@@ -336,7 +346,7 @@ Expand **Why this recommendation?** in the GitHub preview to see what Hatch foun
 <details>
 <summary>Shortcut storage and moving apps</summary>
 
-Open **Installed apps** in the sidebar. Select **Find installed apps** to see programs listed in Windows App Paths. The list is local and can be incomplete. Use **Choose an .exe** for a portable program or an app missing from the list. Choose the installed program itself. For an archive, extract the files first.
+Open **Installed apps** in the sidebar. Select **Find installed apps** to see programs listed in Windows App Paths. The list is local and can be incomplete. Select **Choose app folder** to search a folder, or **Choose an .exe** if you know the exact file. Choose the installed program itself. For an archive, extract the files first.
 
 Review the file location and select **Save app**. Hatch remembers the path in apps.json in its local app data folder. **Launch** opens the program currently at that path through Windows. Only save apps in locations you trust. Hatch does not verify the publisher or detect when a file is replaced at the same path. Apps run independently of the project processes that Hatch manages.
 
