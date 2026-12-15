@@ -29,7 +29,9 @@ jobs:
           if ("sha256:$(Get-FileHash deps.zip | Select-Object -ExpandProperty Hash)" -ne $deps.digest) {throw 'Dependency checksum mismatch'}
           Expand-Archive deps.zip deps
           $packages = (Get-ChildItem deps/x64 -Recurse -File | Where-Object Extension -in '.appx','.msix').FullName
-          Add-AppxPackage -Path latest.msixbundle -DependencyPath $packages
+          $packages | ForEach-Object { Write-Host $_; Add-AppxPackage -Path $_ -ErrorAction Continue }
+          Get-AppxPackage Microsoft.WindowsAppRuntime* | Select-Object Name,Version
+          Add-AppxPackage -Path latest.msixbundle
           winget --version
           $report = winget validate --manifest $path
           $result = $LASTEXITCODE
