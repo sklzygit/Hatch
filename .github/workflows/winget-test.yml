@@ -24,7 +24,12 @@ jobs:
           if (!$bundle) {throw 'Missing official MSIX'}
           Invoke-WebRequest $bundle.browser_download_url -OutFile latest.msixbundle
           if ("sha256:$(Get-FileHash latest.msixbundle | Select-Object -ExpandProperty Hash)" -ne $bundle.digest) {throw 'Package hash mismatch'}
-          Add-AppxPackage -Path latest.msixbundle
+          $deps = $release.assets | Where-Object name -eq 'DesktopAppInstaller_Dependencies.zip'
+          Invoke-WebRequest $deps.browser_download_url -OutFile deps.zip
+          if ("sha256:$(Get-FileHash deps.zip | Select-Object -ExpandProperty Hash)" -ne $deps.digest) {throw 'Dependency checksum mismatch'}
+          Expand-Archive deps.zip deps
+          $packages = (Get-ChildItem deps/x64 -Recurse -File | Where-Object Extension -in '.appx','.msix').FullName
+          Add-AppxPackage -Path latest.msixbundle -DependencyPath $packages
           winget --version
           $report = winget validate --manifest $path
           $result = $LASTEXITCODE
