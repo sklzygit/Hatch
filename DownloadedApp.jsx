@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { rememberInstaller, linkInstaller } from "./installSource.js";
 import { saveSource, sourceFor, validVersion } from "./appUpdates.js";
 import {
   downloadAction,
@@ -30,6 +31,7 @@ export default function DownloadedApp({
     [options, list] = useState([]),
     [folder, location] = useState(""),
     [selected, select] = useState(""),
+    [manualLink, confirmLink] = useState(false),
     [checked, scanned] = useState(false),
     [linked, link] = useState(false);
   const appName =
@@ -68,8 +70,7 @@ export default function DownloadedApp({
 
   // Returning from Windows setup is a hint to look, never proof of installation.
   useEffect(() => {
-    if (!installer || phase !== "choose" || busy || options.length || !before)
-      return;
+    if (!installer || phase !== "choose" || options.length || !before) return;
     const dialog = panel.current?.closest("dialog");
     if (!dialog) return;
     function onReturn() {
@@ -88,14 +89,19 @@ export default function DownloadedApp({
         }
       }, true);
     }
+    // A setup wizard can return focus before Windows registers its app.
+    const timers = [1500, 5000, 15000, 35000].map((ms) =>
+      setTimeout(onReturn, ms),
+    );
     const observer = new MutationObserver(onReturn);
     observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
     window.addEventListener("focus", onReturn);
     return () => {
+      timers.forEach(clearTimeout);
       observer.disconnect();
       window.removeEventListener("focus", onReturn);
     };
-  }, [installer, phase, busy, options.length, before, slug]);
+  }, [installer, phase, options.length, before, slug]);
   function review() {
     fail("");
     stage(action === "portable" ? "checking" : "review");
@@ -109,7 +115,7 @@ export default function DownloadedApp({
     stage("checking");
   }
   async function run(fn, background = false) {
-    if (busy || pending.current) return;
+    if ((!background && busy) || pending.current) return;
     pending.current = true;
     setBusy(true);
     if (!background) fail("");
@@ -127,6 +133,7 @@ export default function DownloadedApp({
     run(async () => {
       if (installer) snapshot(await invoke("find_apps").catch(() => null));
       const result = await invoke("prepare_download", { path, action, slug });
+      if (installer) rememberInstaller(slug, tag);
       location(result.folder);
       list(result.programs);
       if (!installer) select(initialProgram(result.programs, slug, action));
@@ -146,11 +153,29 @@ export default function DownloadedApp({
       scanned(true);
     });
   }
+  function browseFolder() {
+    run(async () => {
+      const paths = await invoke("pick_app_folder");
+      if (!paths.length) return;
+      const choices = paths.filter(
+        (p) => p.toLowerCase() !== path.toLowerCase(),
+      );
+      if (!choices.length) throw "Choose the installed app’s folder.";
+      confirmLink(false);
+      list(choices);
+      select(
+        suggestedProgram(choices, slug) ||
+          (choices.length === 1 ? choices[0] : ""),
+      );
+      scanned(true);
+    });
+  }
   function browse() {
     run(async () => {
       const picked = await invoke("pick_app");
       if (picked) {
         list((old) => [picked, ...old.filter((p) => p !== picked)]);
+        confirmLink(false);
         select(picked);
       }
     });
@@ -164,6 +189,13 @@ export default function DownloadedApp({
       }
       savedApps.setApps(apps);
       stage("added");
+      if (installer && (suggestedProgram([selected], slug) || manualLink)) {
+        try {
+          link(linkInstaller(selected, slug, tag, apps));
+        } catch {
+          fail("Saved the app, but couldn’t save its update link.");
+        }
+      }
       if (
         !installer &&
         options.includes(selected) &&
@@ -297,7 +329,7 @@ export default function DownloadedApp({
                 <>
                   <p>
                     {checked
-                      ? "If setup is finished, try again or browse for the app."
+                      ? "Choose the app’s folder. Hatch will look inside it for the program."
                       : before
                         ? "Finish installing, then return here. Hatch will look for the app."
                         : "Finish installing, then choose Find installed app."}
@@ -343,7 +375,10 @@ export default function DownloadedApp({
                     aria-label="Program to save"
                     value={selected}
                     disabled={busy}
-                    onChange={(e) => select(e.target.value)}
+                    onChange={(e) => {
+                      confirmLink(false);
+                      select(e.target.value);
+                    }}
                   >
                     <option value="">Choose a program</option>
                     {options.map((p) => (
@@ -377,6 +412,22 @@ export default function DownloadedApp({
                 )}
             </>
           )}
+          {installer &&
+            selected &&
+            !sourceFor(selected) &&
+            validVersion(tag) &&
+            (suggestedProgram([selected], slug) ? (
+              <p>Updates will use {slug}.</p>
+            ) : (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={manualLink}
+                  onChange={(e) => confirmLink(e.target.checked)}
+                />{" "}
+                Link this app to {slug} for updates
+              </label>
+            ))}
           <div className="programActions">
             {selected &&
             (action === "portable" ||
@@ -385,6 +436,11 @@ export default function DownloadedApp({
                 Add to Library
               </button>
             ) : null}
+            {installer && (
+              <button disabled={busy} onClick={browseFolder}>
+                Choose app folder
+              </button>
+            )}
             <button disabled={busy} onClick={browse}>
               {selected ? "Choose another" : "Browse for program"}
             </button>
@@ -399,6 +455,7 @@ export default function DownloadedApp({
       {phase === "added" && (
         <>
           <h3 role="status">{appName} is in your Library</h3>
+          {linked && <p>Updates linked to {slug}.</p>}
           <p>
             Only open programs you trust. They run with your Windows
             permissions.

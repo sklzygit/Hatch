@@ -1,6 +1,9 @@
 import { RefreshCw, Link2 } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { catalogue } from "./discover.js";
+import { suggestedProgram } from "./releases.js";
+import { pendingSource } from "./installSource.js";
 import { repoSlug } from "./diagnostics.js";
 import { ReleaseChoice } from "./Onboarding.jsx";
 import {
@@ -15,6 +18,7 @@ export default function AppUpdates({
   path,
   name,
   suggestion,
+  installedVersion,
   disabled,
   onLinked,
   onStatus,
@@ -52,14 +56,21 @@ export default function AppUpdates({
     setLink(next);
   }
   function configure() {
+    const known =
+      pendingSource(path) ||
+      catalogue.find((app) => suggestedProgram([path], app.slug));
     type(
       link
         ? "https://github.com/" + link.slug
-        : suggestion
-          ? "https://github.com/" + suggestion.slug
-          : "",
+        : known
+          ? "https://github.com/" + known.slug
+          : suggestion
+            ? "https://github.com/" + suggestion.slug
+            : "",
     );
-    record(link?.version || "");
+    record(
+      link?.version || (validVersion(installedVersion) ? installedVersion : ""),
+    );
     toggle(!!link?.auto);
     edit(true);
     if (!link) fail("");

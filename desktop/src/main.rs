@@ -42,6 +42,11 @@ async fn scan(path: String) -> Result<serde_json::Value, String> {
 }
 #[tauri::command]
 async fn choose() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(choose_folder)
+        .await
+        .map_err(|e| e.to_string())?
+}
+fn choose_folder() -> Result<String, String> {
     use std::os::windows::process::CommandExt;
     let out=std::process::Command::new("powershell.exe").creation_flags(0x08000000).args(["-NoProfile","-STA","-Command",r#"[Console]::OutputEncoding=[Text.Encoding]::UTF8; $f=(New-Object -ComObject Shell.Application).BrowseForFolder(0,'Choose a folder',81,0); if($f){$f.Self.Path}"#]).output().map_err(|e|e.to_string())?;
     if !out.status.success() {
@@ -265,6 +270,7 @@ fn main() {
             apps::check_shortcuts,
             apps::find_apps,
             apps::pick_app,
+            apps::pick_app_folder,
             apps::edit_app,
             apps::add_apps,
             apps::launch_app,

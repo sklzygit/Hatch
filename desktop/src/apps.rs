@@ -65,31 +65,134 @@ fn installed_path(name: &str, icon: &str, folder: &str) -> Option<String> {
         .map_or(icon, |(p, _)| p)
         .trim()
         .trim_matches('"');
-    let usable = |path: &str| {
-        if !valid(path) {
-            return false;
-        }
-        let Some(stem) = Path::new(path).file_stem().and_then(|x| x.to_str()) else {
-            return false;
-        };
-        let stem = stem.to_lowercase();
-        ![
-            "unins", "setup", "install", "update", "helper", "crash", "msiexec",
-        ]
-        .iter()
-        .any(|token| stem.starts_with(token) || stem.ends_with(token))
-            && ready(path)
-    };
     if usable(icon) {
         return Some(icon.to_owned());
     }
-    // A missing icon can still have a matching executable directly in InstallLocation.
-    if name.contains(['/', '\\', ':', '"']) {
+    if name.contains(['/', '\\', ':', '"']) || name.len() > 180 {
         return None;
     }
-    let candidate = Path::new(folder.trim().trim_matches('"')).join(format!("{name}.exe"));
-    let path = candidate.to_str()?;
-    usable(path).then(|| path.to_owned())
+    let root = Path::new(folder.trim().trim_matches('"'));
+    if !root.is_absolute() || root.parent().is_none() {
+        return None;
+    }
+    // Windows uninstall entries often omit DisplayIcon. Probe only known
+    // locations here, leaving recursive discovery to an explicit folder pick.
+    for sub in ["", "bin", "app", "x64", r"bin\x64", "current"] {
+        let candidate = root.join(sub).join(format!("{name}.exe"));
+        if let Some(path) = candidate.to_str().filter(|p| usable(p)) {
+            return Some(path.to_owned());
+        }
+    }
+    None
+}
+
+fn usable(path: &str) -> bool {
+    if !valid(path) {
+        return false;
+    }
+    let Some(stem) = Path::new(path).file_stem().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let lower = stem.to_lowercase();
+    let compact: String = lower.chars().filter(|c| c.is_alphanumeric()).collect();
+    !compact.is_empty()
+        && ![
+            "unins",
+            "setup",
+            "install",
+            "update",
+            "helper",
+            "crash",
+            "msiexec",
+            "uninstall",
+            "installer",
+            "updater",
+            "crashreporter",
+            "uninstaller",
+            "maintenancetool",
+            "repair",
+            "bootstrapper",
+        ]
+        .iter()
+        .any(|word| compact.starts_with(word) || compact.ends_with(word))
+        && !lower.ends_with("-cli")
+        && !lower.ends_with("_cli")
+        && ready(path)
+}
+
+fn scan_folder(root: &Path) -> Result<Vec<String>, String> {
+    use std::os::windows::fs::MetadataExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+    let local = matches!(root.components().next(),Some(std::path::Component::Prefix(x)) if matches!(x.kind(),std::path::Prefix::Disk(_)));
+    if !local
+        || !root.is_absolute()
+        || root.parent().is_none()
+        || root.ancestors().any(|p| {
+            fs::symlink_metadata(p).map_or(true, |m| {
+                m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            })
+        })
+    {
+        return Err("Choose the app's own folder on this PC.".into());
+    }
+    let mut queue = std::collections::VecDeque::from([(root.to_owned(), 0)]);
+    let mut found = Vec::new();
+    let mut entries = 0;
+    while let Some((dir, depth)) = queue.pop_front() {
+        let Ok(files) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in files.flatten() {
+            entries += 1;
+            if entries > 12000 || found.len() > 60 {
+                return Err(
+                    "That folder contains too many files. Choose the folder named after the app."
+                        .into(),
+                );
+            }
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                continue;
+            }
+            let path = entry.path();
+            if metadata.is_dir() && depth < 4 {
+                if !matches!(
+                    entry.file_name().to_string_lossy().to_lowercase().as_str(),
+                    "node_modules" | ".git" | "__pycache__" | ".venv" | "redist"
+                ) {
+                    queue.push_back((path, depth + 1));
+                }
+            } else if metadata.is_file() {
+                if let Some(p) = path.to_str().filter(|p| usable(p)) {
+                    found.push(p.to_owned())
+                }
+            }
+        }
+    }
+    if found.is_empty() {
+        return Err(
+            "No app found here. Choose another folder or select the program directly.".into(),
+        );
+    }
+    found.sort_by_key(|p| (Path::new(p).components().count(), p.to_lowercase()));
+    Ok(found)
+}
+
+#[tauri::command]
+pub async fn pick_app_folder(state: State<'_, Library>) -> Result<Vec<String>, String> {
+    let paths = tauri::async_runtime::spawn_blocking(|| {
+        let folder = crate::choose_folder()?;
+        if folder.is_empty() {
+            return Ok(Vec::new());
+        }
+        scan_folder(Path::new(&folder))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    state.allow_downloads(&paths);
+    Ok(paths)
 }
 
 fn registered() -> Vec<String> {
@@ -608,6 +711,35 @@ fn main(){{std::fs::write("opened","{version}").unwrap();}}"#
         assert!(other.exists());
     }
     #[test]
+    fn nested_install_and_manual_folder_find_the_gui() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Flameshot");
+        let bin = root.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        for file in [
+            "flameshot.exe",
+            "flameshot-cli.exe",
+            "Flameshot-Setup.exe",
+            "unins000.exe",
+            "crashreporter.exe",
+            "helper.exe",
+        ] {
+            fs::write(bin.join(file), b"fixture").unwrap();
+        }
+        let expected = bin.join("flameshot.exe").to_str().unwrap().to_owned();
+        assert_eq!(
+            installed_path("Flameshot", "", root.to_str().unwrap())
+                .unwrap()
+                .to_lowercase(),
+            expected.to_lowercase()
+        );
+        assert_eq!(scan_folder(&root).unwrap(), vec![expected]);
+        fs::write(bin.join("second.exe"), b"fixture").unwrap();
+        assert_eq!(scan_folder(&root).unwrap().len(), 2);
+        assert!(scan_folder(Path::new(r"C:\")).is_err());
+    }
+
+    #[test]
     fn installed_programs_require_real_local_executables() {
         let tmp = tempfile::tempdir().unwrap();
         let folder = tmp.path().to_str().unwrap();
@@ -643,6 +775,19 @@ fn main(){{std::fs::write("opened","{version}").unwrap();}}"#
             None
         );
     }
+    #[test]
+    #[ignore = "Optional read-only integration check on a Windows PC with Flameshot"]
+    fn installed_flameshot_matches_registered_and_folder_scan() {
+        let root = Path::new(r"C:\Program Files\Flameshot");
+        let expected = root.join(r"bin\flameshot.exe");
+        let path = expected.to_str().unwrap();
+        let programs = registered();
+        assert!(index(&programs, path).is_some());
+        let selected = scan_folder(root).unwrap();
+        assert_eq!(selected.len(), 1);
+        assert!(index(&selected, path).is_some());
+    }
+
     #[test]
     fn registered_results_are_unique_local_programs() {
         let list = registered();

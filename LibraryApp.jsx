@@ -33,7 +33,15 @@ export default function LibraryApp({
       <button disabled={busy} onClick={() => manage(app)}>
         Manage shortcut
       </button>
-      {ready && <AppUpdates path={path} name={name} disabled={busy} compact />}
+      {ready && (
+        <AppUpdates
+          path={path}
+          installedVersion={app.version}
+          name={name}
+          disabled={busy}
+          compact
+        />
+      )}
     </LibraryCard>
   );
 }

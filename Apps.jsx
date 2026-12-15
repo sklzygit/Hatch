@@ -1,6 +1,7 @@
 import Uninstall from "./Uninstall.jsx";
 import AppUpdates from "./AppUpdates.jsx";
 import { moveMember } from "./collections.js";
+import { pendingSource, linkInstaller } from "./installSource.js";
 import { relocateSource } from "./appUpdates.js";
 import React, { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -88,6 +89,14 @@ export default function Apps({
       search("");
     });
   }
+  function pickFolder(old = null) {
+    run(async () => {
+      const paths = await invoke("pick_app_folder");
+      if (!paths.length) return;
+      if (paths.length === 1) review({ old, new: paths[0] });
+      else review({ old, new: "", choices: paths });
+    });
+  }
   function pick(old = null) {
     run(async () => {
       const path = await invoke("pick_app");
@@ -100,7 +109,11 @@ export default function Apps({
   }
   function save() {
     run(async () => {
-      setApps(await invoke("edit_app", pending));
+      const rows = await invoke("edit_app", {
+        old: pending.old,
+        new: pending.new,
+      });
+      setApps(rows);
       saved.dismissRemoval();
       let failed = false;
       try {
@@ -110,6 +123,9 @@ export default function Apps({
       }
       try {
         relocateSource(pending.old, pending.new);
+        if (source && !pending.skipLink && !pending.old) {
+          linkInstaller(pending.new, source.slug, source.tag, rows);
+        }
       } catch {
         failed = true;
       }
@@ -133,6 +149,8 @@ export default function Apps({
       say("Asked Windows to open " + name(path) + ".");
     });
   }
+  const source =
+    pending?.new && !pending.old ? pendingSource(pending.new) : null;
   const browsing = found !== null;
   const existing = new Set(apps.map((a) => a.path.toLowerCase()));
   const rows = (
@@ -177,8 +195,8 @@ export default function Apps({
       </p>
       {suggestion && (
         <article>
-          Downloaded {suggestion.slug} {suggestion.tag}. After installing, add
-          or find the app below and choose Link GitHub repo.
+          Downloaded {suggestion.slug} {suggestion.tag}. Find the installed app
+          or choose its folder below.
           <button onClick={dismiss}>Dismiss</button>
         </article>
       )}
@@ -207,22 +225,57 @@ export default function Apps({
       ) : pending ? (
         <div className="panel appReview">
           <h2>
-            {pending.new
-              ? pending.old
-                ? "Update app location?"
-                : "Save " + name(pending.new) + "?"
-              : "Remove " + name(pending.old) + " from Apps?"}
+            {pending.choices
+              ? "Which app do you want to save?"
+              : pending.new
+                ? pending.old
+                  ? "Update app location?"
+                  : "Save " + name(pending.new) + "?"
+                : "Remove " + name(pending.old) + " from Apps?"}
           </h2>
           {pending.old && <p>{pending.old}</p>}
+          {pending.choices && (
+            <div className="pickList">
+              {pending.choices.map((path) => (
+                <button
+                  key={path}
+                  disabled={busy}
+                  aria-pressed={pending.new === path}
+                  onClick={() =>
+                    review({ ...pending, new: path, skipLink: false })
+                  }
+                >
+                  <strong>{name(path)}</strong>
+                  <small className="appPath">{path}</small>
+                </button>
+              ))}
+            </div>
+          )}
           {pending.new && <strong>{pending.new}</strong>}
+          {source && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!pending.skipLink}
+                onChange={(e) =>
+                  review({ ...pending, skipLink: !e.target.checked })
+                }
+              />
+              Check updates from {source.slug}
+            </label>
+          )}
           <p>
-            {pending.new
-              ? "Choose the program itself, not its installer. Only save apps you trust. Saving won't launch anything."
+            {pending.new || pending.choices
+              ? "Check the app and location. Saving won’t launch anything."
               : "Hatch will forget this shortcut and its GitHub update tracking. This leaves the program and its files on your PC."}
           </p>
           <div className="actions">
-            <button className="primary" disabled={busy} onClick={save}>
-              {pending.new ? "Save app" : "Remove from Apps"}
+            <button
+              className="primary"
+              disabled={busy || (!!pending.choices && !pending.new)}
+              onClick={save}
+            >
+              {pending.new || pending.choices ? "Save app" : "Remove from Apps"}
             </button>
             <button
               disabled={busy}
@@ -278,8 +331,10 @@ export default function Apps({
                   Select multiple
                 </button>
               ))}
+            <button disabled={busy || !!batch} onClick={() => pickFolder()}>
+              <FolderOpen /> Choose app folder
+            </button>
             <button disabled={busy || !!batch} onClick={() => pick()}>
-              <FolderOpen />
               Choose an .exe
             </button>
             {!browsing && apps.length > 0 && (
@@ -332,7 +387,7 @@ export default function Apps({
               <p>
                 {query
                   ? "Try a different search."
-                  : "Use Choose an .exe for portable apps or programs missing from the Windows list."}
+                  : "Choose the app’s folder and Hatch will look inside it for the program."}
               </p>
             </div>
           )}
@@ -415,6 +470,7 @@ export default function Apps({
                     key={path}
                     path={path}
                     name={name(path)}
+                    installedVersion={version}
                     suggestion={suggestion}
                     onLinked={dismiss}
                     disabled={busy}
@@ -457,6 +513,9 @@ export default function Apps({
                   ) : (
                     <>
                       <strong>Moved or unavailable</strong>
+                      <button disabled={busy} onClick={() => pickFolder(path)}>
+                        Locate folder
+                      </button>
                       <button disabled={busy} onClick={() => pick(path)}>
                         <MapPin />
                         Locate
