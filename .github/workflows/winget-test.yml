@@ -35,8 +35,14 @@ jobs:
         run: |
           $path = 'manifests/h/hatchdesk/Hatch/0.8.0'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hatch'
-          winget install --manifest $path --silent --accept-source-agreements --disable-interactivity
-          if ($LASTEXITCODE) { throw 'Install failed' }
+          $job = Start-Process -FilePath winget.exe -ArgumentList "install --manifest $path --silent --accept-source-agreements --disable-interactivity" -NoNewWindow -PassThru
+          if (!$job.WaitForExit(60000)) {
+            Get-Process | Where-Object ProcessName -match 'Hatch|setup|winget|edgeupdate' | Select-Object ProcessName,MainWindowTitle | Format-List
+            Write-Host "Registered: $(Test-Path $key)"
+            Get-ChildItem "$env:LOCALAPPDATA/Hatch" -ErrorAction SilentlyContinue | Select-Object Name
+            throw 'Installation did not finish within a minute'
+          }
+          if ($job.ExitCode) { throw 'Install failed' }
           $info = Get-ItemProperty $key
           $info | Select-Object DisplayName,Publisher,DisplayVersion
           if ($info.DisplayVersion -ne '0.8.0' -or $info.Publisher -ne 'hatchdesk') {throw 'Unexpected installation'}
