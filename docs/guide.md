@@ -9,7 +9,7 @@ On Windows x64, open [OpenHatch in the Microsoft Store](https://apps.microsoft.c
 **WinGet** installs the same Store edition. Open Terminal and run this command.
 
 ```powershell
-winget install --id 9NH06C7Q6D8C --source msstore
+winget install openhatch
 ```
 
 **Direct downloads from GitHub** · Choose the installer for setup or the portable ZIP to run Hatch from a folder.

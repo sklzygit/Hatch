@@ -24,7 +24,7 @@
 Hatch is listed as [**OpenHatch** on the Microsoft Store](https://apps.microsoft.com/detail/9NH06C7Q6D8C). The Store handles updates for this edition. To install it with WinGet, run the following in Terminal.
 
 ```powershell
-winget install --id 9NH06C7Q6D8C --source msstore
+winget install openhatch
 ```
 
 **System requirements** · Windows x64 and WebView2. The installer can download WebView2 during setup. For the portable version, extract the ZIP and open **Hatch.exe**. The installer and executables downloaded directly from GitHub lack a Windows publisher signature. [Learn how to verify a download](https://openhatch.app/docs.html#choose-a-download).
