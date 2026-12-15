@@ -26,8 +26,7 @@ run(process.execPath, [
   "--outDir",
   "target/store/ui",
 ]);
-run("cargo", [
-  "build",
+const options = [
   "--release",
   "--locked",
   "-p",
@@ -36,7 +35,15 @@ run("cargo", [
   "custom-protocol,store",
   "--target-dir",
   "target/store/cargo",
-]);
+];
+if (process.argv.includes("--test")) {
+  run("cargo", [
+    "test",
+    ...options,
+    "store_activation_only_previews_valid_repositories",
+  ]);
+}
+run("cargo", ["build", ...options]);
 const binary = readFileSync(join(out, "cargo/release/hatchdesk-desktop.exe"));
 for (const encoding of ["utf8", "utf16le"]) {
   if (binary.includes(Buffer.from(homedir(), encoding)))
